@@ -1876,10 +1876,15 @@ document.addEventListener('change',e=>{
   if(t.dataset.price){const v=t.value.trim();if(v==='')delete state.overrides[t.dataset.price];else state.overrides[t.dataset.price]=Number(v);save();render();return}
   if(t.dataset.fit){const k=t.dataset.fit;let v=t.type==='checkbox'?t.checked:t.value;if(t.type==='number')v=v===''?(k.endsWith('Override')?null:s.fitness[k]):Number(v);s.fitness[k]=v;save();render();return}
   if(t.dataset.week){s.fitness.week[+t.dataset.week]=t.value;save();render();return}
-  if(t.dataset.cy){const k=t.dataset.cy;let v=t.type==='checkbox'?t.checked:t.value;if(k==='length')v=Math.min(45,Math.max(20,+v||28));if(k==='periodDays')v=Math.min(10,Math.max(2,+v||5));if(k==='lastStart'&&!v)v=null;cycle={...cycle,[k]:v};saveCycle();if(cycle.enabled&&cycle.lastStart)regenerate(true,true);render();return}
+  if(t.dataset.cy){const k=t.dataset.cy;let v=t.type==='checkbox'?t.checked:t.value;if(k==='length')v=Math.min(45,Math.max(20,+v||28));if(k==='periodDays')v=Math.min(10,Math.max(2,+v||5));if(k==='lastStart'&&!v)v=null;
+    // A date box reports a "change" after each part of the date (the first digit of the year makes a whole date),
+    // so re-drawing the page here would replace the box mid-typing. Keep the value; re-plan when the box is left.
+    if(k==='lastStart'&&document.activeElement===t){cycle={...cycle,[k]:v};saveCycle();return}
+    cycle={...cycle,[k]:v};saveCycle();if(cycle.enabled&&cycle.lastStart)regenerate(true,true);render();return}
 });
 
 document.addEventListener('input',e=>{if(e.target.id==='cook-q'){state.cookQ=e.target.value;filterPantry()}});
+document.addEventListener('focusout',e=>{if(e.target.id==='cy-d'){if(cycle.enabled&&cycle.lastStart)regenerate(true,true);else render()}});
 
 // Re-plan straight away when a setting that affects meals changes (store choice excluded).
 let inputsBefore=null;
