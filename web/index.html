@@ -13,17 +13,17 @@
    One grotesque at regular weight; structure from full-width hairlines, never cards or shadows. */
 :root{
   --paper:#fbf9f3; --ink:#454b39; --soft:#62675a; --rule:#454b39; --hair:#dedbd0;
-  --sage:#dfe7d2; --sage-ink:#3d4433; --oil:#85601f; --brick:#9a4a35; --rose:#8e4f63;
+  --sage:#dfe7d2; --sage-ink:#3d4433; --oil:#85601f; --brick:#9a4a35; --rose:#8e4f63; --card:#ffffff; --faint:#efede5;
   --font:"Hanken Grotesk","Helvetica Neue",Helvetica,Arial,sans-serif;
   --serif:"Bodoni Moda","Bodoni 72",Didot,Georgia,serif;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --paper:#1d201a; --ink:#e9e6db; --soft:#a3a596; --rule:#e9e6db; --hair:#353a2f;
-  --sage:#323a2b; --sage-ink:#e4ead9; --oil:#d6a956; --brick:#e08a73; --rose:#e3a2b4; color-scheme:dark}}
+  --sage:#323a2b; --sage-ink:#e4ead9; --oil:#d6a956; --brick:#e08a73; --rose:#e3a2b4; --card:#252920; --faint:#2d3128; color-scheme:dark}}
 :root[data-theme="dark"]{
   --paper:#1d201a; --ink:#e9e6db; --soft:#a3a596; --rule:#e9e6db; --hair:#353a2f;
-  --sage:#323a2b; --sage-ink:#e4ead9; --oil:#d6a956; --brick:#e08a73; --rose:#e3a2b4; color-scheme:dark}
+  --sage:#323a2b; --sage-ink:#e4ead9; --oil:#d6a956; --brick:#e08a73; --rose:#e3a2b4; --card:#252920; --faint:#2d3128; color-scheme:dark}
 
 *{box-sizing:border-box}
 html,body{height:100%}
@@ -130,7 +130,7 @@ main{max-width:880px;margin:0 auto;padding:0 20px 88px}
   .day .dd{font-size:18px}
 }
 .actions{display:flex;gap:22px;align-items:center;flex-wrap:wrap;margin-top:24px}
-.btn{display:inline-flex;align-items:center;justify-content:center;background:var(--ink);color:var(--paper);padding:14px 22px;font-size:11.5px;letter-spacing:.16em;text-transform:uppercase}
+.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;background:var(--ink);color:var(--paper);padding:14px 22px;font-size:11.5px;letter-spacing:.16em;text-transform:uppercase}
 .btn:hover{opacity:.88}
 .btn.line-btn{background:none;color:var(--ink);border:1px solid var(--ink)}
 .para{max-width:62ch;color:var(--soft);font-size:13.5px;margin-top:18px}
@@ -144,13 +144,13 @@ main{max-width:880px;margin:0 auto;padding:0 20px 88px}
 @media (max-width:600px){.stores{grid-template-columns:1fr 1fr}.store{border-left:0;border-top:1px solid var(--hair)}.store:nth-child(even){border-left:1px solid var(--hair)}.store:nth-child(-n+2){border-top:0}}
 
 /* Shopping label: a sage apothecary label holding the list */
-.label{background:var(--sage);color:var(--sage-ink);padding:30px 26px 22px;margin-top:22px}
+.label{background:var(--card);color:var(--ink);border:1px solid var(--hair);padding:10px 18px 18px;margin-top:22px}
 .label-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-bottom:1px solid currentColor;padding-bottom:12px}
 .label-head .wm{font-size:14px;letter-spacing:.38em}
 .label-meta{display:flex;justify-content:space-between;font-size:12px;letter-spacing:.06em;padding:8px 0 4px;opacity:.85}
 .aisle{margin:22px 0 6px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.8}
-.item{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:baseline;padding:9px 0;border-bottom:1px solid color-mix(in srgb,currentColor 22%,transparent)}
-.item input{appearance:none;width:13px;height:13px;border:1px solid currentColor;margin:0;position:relative;top:1px;background:transparent}
+.item{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--faint)}
+.item input{appearance:none;width:17px;height:17px;border:1.5px solid currentColor;margin:0;position:relative;top:3px;background:transparent}
 .item input:checked{background:currentColor}
 .item.done .nm{text-decoration:line-through;opacity:.55}
 .item .dt{font-size:12.5px;opacity:.75;display:flex;gap:12px}
@@ -232,6 +232,11 @@ select option:checked{background:var(--sage);color:var(--sage-ink)}
 @media (max-width:600px){.sheet-bg{align-items:flex-end}.sheet{height:auto;max-height:88vh;border-left:0;border-top:1px solid var(--rule);animation-name:up}}
 .toast{position:fixed;left:50%;bottom:calc(52px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:50;background:var(--ink);color:var(--paper);padding:11px 18px;font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;animation:tin .2s ease}
 .spec{display:block;color:var(--oil);font-size:12.5px}
+.tags{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}.tag{font-size:12.5px;padding:5px 10px;border:1px solid var(--hair);color:var(--soft)}.tag.sage{background:var(--sage);color:var(--sage-ink);border-color:transparent}
+.ico{width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center}
+.ico svg{width:19px;height:19px}
+.foot-actions{display:flex;gap:10px;margin-top:14px}.foot-actions .btn{flex:1;text-align:center}
+.btn.outline{background:none;color:var(--ink);border:1px solid var(--ink)}
 .banner{max-width:880px;margin:16px auto 0;padding:16px 20px;background:var(--sage);color:var(--sage-ink)}
 .banner .actions{margin-top:10px}
 .seg{display:flex;gap:24px;border-bottom:1px solid var(--hair);margin:0 0 6px}
@@ -1510,6 +1515,8 @@ return { plateSVG, plateFor };
 
 // ---------------- State ----------------
 const HEART='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+const SWAP_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg>';
+const KEEP_ICON=on=>`<svg viewBox="0 0 24 24" fill="${on?'currentColor':'none'}" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 4h11v16.5L12 16.8l-5.5 3.7V4Z"/></svg>`;
 const PLATE_THEME={dish:'var(--paper)',rim:'var(--hair)',shadow:'#0000001c'};
 const TABS=[['plan','The week'],['cook','Cook'],['list','Groceries'],['fitness','Training'],['settings','Settings']];
 let state={tab:'plan',day:todayIdx(),settings:mergeSettings(null),plan:null,locked:{},overrides:{},checked:{}};
@@ -1570,7 +1577,8 @@ function summary(list){
     <div><div class="cap soft">Groceries this week at ${shortStore(s.store)}</div><div class="total">${money(t)}<small>of ${money(b)}</small></div></div>
     <div class="state ${over?'over':''}">${over?money(t-b)+' over budget':money(b-t)+' to spare'}${plate?`<br><span class="soft">About ${money(plate)} a plate</span>`:''}</div>
     <div class="line ${over?'over':''}" role="meter" aria-label="Spend against budget" aria-valuemin="0" aria-valuemax="${b}" aria-valuenow="${Math.round(t)}"><i style="width:${Math.min(100,t/b*100)}%"></i></div>
-    <div class="note soft">${list.specials?`<span style="color:var(--oil)">Includes ${plural(list.specials,'special')} at ${shortStore(s.store)}, saving about ${money(list.specialSaving)}.</span> `:''}${saving>5?`We estimate the same list costs about ${money(saving)} less at ${shortStore(cheapest[0])}.`:`${shortStore(s.store)} is the most affordable store for this list.`}${priceFeed&&priceFeed.updatedAt?` Prices checked ${shortDate(priceFeed.updatedAt)}.`:''}</div>
+    <div class="tags">${list.specials?`<span class="tag sage">${plural(list.specials,'special')} · saves ${money(list.specialSaving)}</span>`:''}${priceFeed&&priceFeed.updatedAt?`<span class="tag">Prices checked ${shortDate(priceFeed.updatedAt)}</span>`:''}</div>
+    ${saving>5?`<div class="note soft">The same list is about ${money(saving)} less at ${shortStore(cheapest[0])}.</div>`:''}
   </div>`;
 }
 
@@ -1599,7 +1607,7 @@ function renderPlan(){
     const rn=recipeNutrition(r),p=d.portion||1,lo=m==='lunch'&&d.leftover;
     body+=`<div class="meal"><span class="meal-when cap">${m}</span>
       <button class="meal-main" data-recipe="${r.id}"><span class="thumb" aria-hidden="true">${plateSVG(r,PLATE_THEME,64)}</span><span class="meal-name">${lo?'Leftovers: ':''}${esc(r.name)}</span><span class="meal-meta">${lo?`From ${DAYS[di-1]}'s dinner, so nothing to cook. Make a double batch the night before.`:`${r.mins} min &nbsp;•&nbsp; ${Math.round(rn.protein*p)} g protein${p!==1?` &nbsp;•&nbsp; <span class="portion">Your portion ×${p}</span>`:''}`}</span></button>
-      <span class="meal-act"><button class="fav" data-fav="${r.id}" aria-pressed="${isFavourite(s,r.id)}" aria-label="${isFavourite(s,r.id)?'Remove':'Add'} ${esc(r.name)} ${isFavourite(s,r.id)?'from':'to'} favourites">${HEART}</button><button class="link" data-lock="${key}" aria-pressed="${lk}" aria-label="${lk?'Release':'Keep'} ${esc(r.name)} when re-planning">${lk?'Kept':'Keep'}</button><button class="link" data-swap="${key}" aria-label="Swap ${m}">Swap</button></span></div>`;
+      <span class="meal-act"><button class="fav" data-fav="${r.id}" aria-pressed="${isFavourite(s,r.id)}" aria-label="${isFavourite(s,r.id)?'Remove':'Add'} ${esc(r.name)} ${isFavourite(s,r.id)?'from':'to'} favourites">${HEART}</button><button class="ico" data-swap="${key}" aria-label="Swap ${m}">${SWAP_ICON}</button><button class="ico" data-lock="${key}" aria-pressed="${lk}" aria-label="${lk?'Stop keeping':'Keep'} ${esc(r.name)} when re-planning">${KEEP_ICON(lk)}</button></span></div>`;
   }
   if(d.snacks&&d.snacks.length)body+=`<div class="snacks"><span class="meal-when cap" style="color:var(--oil)">Snacks</span><span>${d.snacks.map(x=>esc(recipeById(x).name)).join(' &nbsp;•&nbsp; ')}</span></div>`;
   body+=`</div><div class="actions"><button class="btn" data-act="gen">Plan a new week</button><button class="link" data-act="share">Share this week</button>${Object.keys(state.locked).length?`<button class="link soft" data-act="genall">Release ${plural(Object.keys(state.locked).length,'kept meal')}</button>`:''}</div>`;
@@ -1636,7 +1644,7 @@ function renderList(){
   lab+=`<div class="label-total"><span>Estimated total</span><span>${money2(list.total)}</span></div>`;
   if(staples.length)lab+=`<div class="label-foot">Check your cupboard for ${staples.map(i=>esc(i.name.replace(/ \(.*\)/,'').toLowerCase())).join(', ')}.</div>`;
   if(owned.length)lab+=`<div class="label-foot">Already in your kitchen, so not counted: ${owned.map(i=>esc(i.name.replace(/ \(.*\)/,'').toLowerCase())).join(', ')}.</div>`;
-  lab+=`</div><div class="actions"><button class="btn" data-act="copy">Copy list</button><button class="link" data-act="showtext">View as text</button>${Object.keys(state.checked).length?`<button class="link soft" data-act="uncheck">Untick all</button>`:''}</div>`;
+  lab+=`</div><div class="foot-actions"><a class="btn" href="https://wa.me/?text=${encodeURIComponent(listAsText(list,s))}" target="_blank" rel="noopener">Send to WhatsApp</a><button class="btn outline" data-act="copy">Copy</button></div><div class="actions"><button class="link" data-act="showtext">View as text</button>${Object.keys(state.checked).length?`<button class="link soft" data-act="uncheck">Untick all</button>`:''}</div>`;
   h+=sec('The list','',lab);
   const spare=useItUp(list,state.plan,s);
   if(spare.length)h+=sec('Use it up','',`<p class="para" style="margin-top:0">Fresh food this week's meals won't finish. Swap one of these in and it won't go to waste.</p>`+spare.slice(0,4).map(x=>`<div class="useup"><div><strong style="font-weight:500">${esc(x.name)}</strong>: ${esc(x.left)} left over (about ${money(x.value)})</div><div>${x.recipes.length?x.recipes.map(r=>`<button class="link" data-place="${r.id}">${esc(r.name)}</button>`).join(''):'<span class="soft">Freeze it, or add it to next week\'s plan.</span>'}</div></div>`).join(''));

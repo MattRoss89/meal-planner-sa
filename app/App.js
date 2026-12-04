@@ -30,7 +30,7 @@ import { track } from './src/analytics';
 import { GOOGLE_CLIENT_IDS } from './src/config';
 import Plate from './src/Plate';
 import {
-  LIGHT, DARK, FONTS, ThemeCtx, useT, shadow, Icon, T, H, Btn, Chip, Chips, Section, Field, NumInput, Meter, Dashed, ZigZag,
+  LIGHT, DARK, FONTS, ThemeCtx, useT, shadow, Icon, IconBtn, Tag, T, H, Btn, Chip, Chips, Section, Field, NumInput, Meter,
 } from './src/ui';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -39,10 +39,12 @@ const money = n => 'R' + Math.round(n).toLocaleString('en-ZA').replace(/ /g, ' 
 const money2 = n => 'R' + n.toFixed(2);
 const plural = (n, w) => n === 1 ? `1 ${w}` : `${n} ${w === 'person' ? 'people' : w + 's'}`;
 const shortStore = k => ({ shoprite: 'Shoprite', checkers: 'Checkers', pnp: 'Pick n Pay', spar: 'Spar', woolworths: 'Woolworths' }[k]);
+const STORE_ABBR = { shoprite: 'Shoprite', checkers: 'Checkers', pnp: 'PnP', spar: 'Spar', woolworths: 'Woolies' };
 const todayIdx = () => (new Date().getDay() + 6) % 7;
 const weekStart = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - todayIdx()); return d; };
 const dayDate = i => { const d = weekStart(); d.setDate(d.getDate() + i); return d; };
 const cap = s => s[0].toUpperCase() + s.slice(1);
+const weekRange = () => { const a = dayDate(0), b = dayDate(6); return `${a.getDate()}${a.getMonth() !== b.getMonth() ? ' ' + a.toLocaleDateString('en-ZA', { month: 'short' }) : ''} – ${b.getDate()} ${b.toLocaleDateString('en-ZA', { month: 'short' })}`; };
 const openLegal = page => Linking.openURL(`${APP_URL}/${page}.html`);
 const fmtDate = ms => new Date(ms).toLocaleDateString('en-ZA', { day: 'numeric', month: 'long' });
 async function openUrl(url) { if (Platform.OS === 'web') window.location.assign(url); else await WebBrowser.openBrowserAsync(url); }
@@ -121,40 +123,37 @@ function Summary({ list, settings, plan, rawFeed, plus, onPlus }) {
   const saving = list.byStore[settings.store] - cheapest[1];
   const plate = plan ? perPlate(list, plan, settings) : 0;
   const onSpecial = !plus ? activeSpecials(settings.store, rawFeed).length : 0;
-  return <View style={{ paddingTop: 24, gap: 12 }}>
+  return <View style={{ paddingTop: 22, gap: 10 }}>
+    <T muted size={11} style={{ letterSpacing: 1.8, textTransform: 'uppercase' }}>Groceries this week · {shortStore(settings.store)}</T>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 10 }}>
-      <View>
-        <T muted size={11} style={{ letterSpacing: 1.6, textTransform: 'uppercase' }}>Groceries this week at {shortStore(settings.store)}</T>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-          <H size={56} style={{ letterSpacing: -1 }}>{money(total)}</H><T muted font="semi">of {money(b)}</T>
-        </View>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+        <H size={58} style={{ letterSpacing: -1, lineHeight: 58 }}>{money(total)}</H><T muted size={14}>of {money(b)}</T>
       </View>
       <View style={{ alignItems: 'flex-end' }}>
-        <T color={over ? t.bad : t.ink}>{over ? money(total - b) + ' over budget' : money(b - total) + ' to spare'}</T>
-        {plate > 0 && <T muted size={13.5}>About {money(plate)} a plate</T>}
+        <T size={14} color={over ? t.bad : t.ink}>{over ? money(total - b) + ' over budget' : money(b - total) + ' to spare'}</T>
+        {plate > 0 && <T muted size={14}>{money(plate)} a plate</T>}
       </View>
     </View>
     <Meter value={total} max={b} over={over} />
-    {list.specials > 0 && <T size={14} color={t.accent}>Includes {plural(list.specials, 'special')} at {shortStore(settings.store)}, saving about {money(list.specialSaving)}.</T>}
-    {onSpecial > 0 && <TouchableOpacity onPress={onPlus} accessibilityRole="button"><T size={14} color={t.accent} style={{ textDecorationLine: 'underline' }}>{plural(onSpecial, 'item')} on special at {shortStore(settings.store)} this week. Plan around them with Tafel Plus.</T></TouchableOpacity>}
-    <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-      <T muted size={14} style={{ flex: 1 }}>{saving > 5
-        ? `We estimate the same list costs about ${money(saving)} less at ${shortStore(cheapest[0])}.`
-        : `${shortStore(settings.store)} is the most affordable store for this list.`}{rawFeed?.updatedAt ? ` Prices checked ${shortDate(rawFeed.updatedAt)}.` : ''}</T>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {list.specials > 0 && <Tag tone="sage" label={`${plural(list.specials, 'special')} · saves ${money(list.specialSaving)}`} />}
+      {onSpecial > 0 && <Tag tone="sage" onPress={onPlus} label={`${plural(onSpecial, 'item')} on special · Plus`} />}
+      {rawFeed?.updatedAt && <Tag label={`Prices checked ${shortDate(rawFeed.updatedAt)}`} />}
     </View>
+    {saving > 5 && <T muted size={13.5}>The same list is about {money(saving)} less at {shortStore(cheapest[0])}.</T>}
   </View>;
 }
 
 function WeekStrip({ day, setDay, plan, settings, targets, cyc }) {
   const t = useT();
-  return <View style={{ flexDirection: 'row', marginTop: 28, marginBottom: 14 }}>
+  return <View accessibilityRole="tablist" accessibilityLabel="Choose a day" style={{ flexDirection: 'row', marginTop: 22, marginBottom: 16, marginHorizontal: -16 }}>
     {DAYS.map((nm, i) => {
       const sel = i === day;
       const train = targets && settings.fitness.week[i] !== 'rest';
       const short = targets && dayNutrition(plan.days[i]).protein < targets.days[i].protein - 5;
       return <TouchableOpacity key={nm} onPress={() => setDay(i)} accessibilityRole="button" accessibilityState={{ selected: sel }}
         accessibilityLabel={`${nm} ${dayDate(i).getDate()}${train ? ', training day' : ''}`}
-        style={{ flex: 1, alignItems: 'center', paddingTop: 9, paddingBottom: 8, borderRadius: 0, backgroundColor: sel ? t.accentSoft : 'transparent', borderLeftWidth: i ? 1 : 0, borderTopWidth: 1, borderBottomWidth: 1, borderColor: t.line, ...(sel ? { borderBottomWidth: 3, borderBottomColor: t.ink, paddingBottom: 6 } : null) }}>
+        style={{ flex: 1, alignItems: 'center', paddingTop: 9, paddingBottom: 8, borderRadius: 0, backgroundColor: sel ? t.accentSoft : 'transparent', borderLeftWidth: i ? 1 : 0, borderTopWidth: 1, borderBottomWidth: 1, borderColor: t.line, borderTopColor: t.rule, ...(sel ? { borderBottomWidth: 3, borderBottomColor: t.ink, paddingBottom: 6 } : null) }}>
         <T size={11} color={sel ? t.ink : t.muted} style={{ letterSpacing: 1.5, textTransform: 'uppercase' }}>{nm}</T>
         <H size={20}>{dayDate(i).getDate()}</H>
         <View style={{ flexDirection: 'row', gap: 3, marginTop: 3, height: 6 }}>
@@ -179,7 +178,7 @@ function PlanScreen({ data, update, priceFeed, rawFeed, plus, openSheet, regener
     <Summary list={list} settings={s} plan={data.plan} rawFeed={rawFeed} plus={plus} onPlus={() => openSheet({ type: 'plus' })} />
     <WeekStrip day={day} setDay={setDay} plan={data.plan} settings={s} targets={tg} cyc={cyc} />
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-      <H size={24}>{date.toLocaleDateString('en-ZA', { weekday: 'long' })} {date.getDate()} {date.toLocaleDateString('en-ZA', { month: 'long' })}</H>
+      <H size={26}>{date.toLocaleDateString('en-ZA', { weekday: 'long' })} {date.getDate()} {date.toLocaleDateString('en-ZA', { month: 'long' })}</H>
       {tg && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: act !== 'rest' ? t.trainSoft : t.sunk, borderRadius: 0, paddingVertical: 4, paddingHorizontal: 10 }}>
         <Icon name="run" size={16} color={act !== 'rest' ? t.train : t.muted} /><T size={13} font="semi" color={act !== 'rest' ? t.train : t.muted}>{ACTIVITIES[act].label}</T></View>}
       {ph !== 'mid' && <View style={{ backgroundColor: t.cycleSoft, paddingVertical: 4, paddingHorizontal: 10 }}><T size={13} color={t.cycle}>{CYCLE_LABELS[ph]}, day {cyc[day].day}</T></View>}
@@ -205,25 +204,24 @@ function PlanScreen({ data, update, priceFeed, rawFeed, plus, openSheet, regener
         const r = d[m] && recipeById(d[m]); const key = day + ':' + m; const lk = !!data.locked[key];
         const rn = r && recipeNutrition(r), p = d.portion || 1;
         const lo = m === 'lunch' && d.leftover;
-        const when = <T muted size={11} style={[{ letterSpacing: 1.6, textTransform: 'uppercase' }, !narrow && { width: 96 }]}>{m}</T>;
-        return <View key={m} style={{ paddingVertical: 18, borderBottomWidth: 1, borderColor: t.line, gap: 6 }}>
-          {narrow && when}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            {!narrow && when}
-            {r && <TouchableOpacity onPress={() => openSheet({ type: 'recipe', id: r.id })} accessibilityLabel={`Open recipe: ${r.name}`}><Plate recipe={r} size={60} theme={t} /></TouchableOpacity>}
-            <TouchableOpacity style={{ flex: 1, gap: 3 }} disabled={!r} onPress={() => openSheet({ type: 'recipe', id: r.id })}>
-              {r ? <H size={19}>{lo ? 'Leftovers: ' : ''}{r.name}</H> : <T muted>No recipe fits your requirements</T>}
-              {r && (lo ? <T muted size={13.5}>From {DAYS[day - 1]}'s dinner, so nothing to cook. Make a double batch the night before.</T>
-                : <T muted size={13.5}>{r.mins} min  •  {Math.round(rn.protein * p)} g protein{p !== 1 ? <T size={13.5} color={t.train}>  •  Your portion ×{p}</T> : null}</T>)}
-            </TouchableOpacity>
-            {r && <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: isFavourite(s, r.id) }} accessibilityLabel={isFavourite(s, r.id) ? `Remove ${r.name} from favourites` : `Add ${r.name} to favourites`}
-              onPress={() => { const fav = isFavourite(s, r.id); update(x => { x.settings.favourites = toggleFavourite(x.settings, r.id); }); toast(fav ? 'Removed from favourites' : 'Added to favourites. It will come up more often'); }}
-              style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><Icon name="heart" size={18} color={isFavourite(s, r.id) ? t.cycle : t.muted} filled={isFavourite(s, r.id)} /></TouchableOpacity>}
-            {r && <TouchableOpacity accessibilityLabel={lk ? `Unlock ${r.name}` : `Keep ${r.name} when re-planning`} onPress={() => update(x => { if (lk) delete x.locked[key]; else x.locked[key] = lo ? LEFTOVER : d[m]; })}
-              accessibilityRole="button" accessibilityState={{ selected: !!lk }} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
-              <T size={13.5} color={lk ? t.train : t.ink} style={{ textDecorationLine: 'underline' }}>{lk ? 'Kept' : 'Keep'}</T></TouchableOpacity>}
-            {r && <TouchableOpacity accessibilityLabel={`Swap ${m}`} accessibilityRole="button" onPress={() => openSheet({ type: 'swap', key })} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><T size={13.5} style={{ textDecorationLine: 'underline' }}>Swap</T></TouchableOpacity>}
-          </View>
+        const fav = r && isFavourite(s, r.id);
+        return <View key={m} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, borderBottomWidth: 1, borderColor: t.line }}>
+          {r ? <TouchableOpacity onPress={() => openSheet({ type: 'recipe', id: r.id })} accessibilityLabel={`Open recipe: ${r.name}`}><Plate recipe={r} size={60} theme={t} /></TouchableOpacity>
+            : <View style={{ width: 60, height: 60 }} />}
+          <TouchableOpacity style={{ flex: 1, gap: 3 }} disabled={!r} onPress={() => openSheet({ type: 'recipe', id: r.id })}>
+            <T muted size={10.5} style={{ letterSpacing: 1.8, textTransform: 'uppercase' }}>{m}{lo ? ' · leftovers' : ''}</T>
+            {r ? <H size={18} style={{ lineHeight: 22 }}>{r.name}</H> : <T muted>No recipe fits your requirements</T>}
+            {r && (lo ? <T muted size={12.5}>From {DAYS[day - 1]}'s dinner · nothing to cook</T>
+              : <T muted size={12.5}>{r.mins} min · {Math.round(rn.protein * p)} g protein{p !== 1 ? <T size={12.5} color={t.train}> · your portion ×{p}</T> : null}</T>)}
+          </TouchableOpacity>
+          {r && <View style={{ flexDirection: narrow ? 'column' : 'row' }}>
+            <View style={{ flexDirection: 'row' }}>
+              <IconBtn name="swap" label={`Swap ${m}`} onPress={() => openSheet({ type: 'swap', key })} />
+              <IconBtn name="keep" on={lk} color={lk ? t.train : t.ink} label={lk ? `Stop keeping ${r.name}` : `Keep ${r.name} when re-planning`} onPress={() => { update(x => { if (lk) delete x.locked[key]; else x.locked[key] = lo ? LEFTOVER : d[m]; }); toast(lk ? 'No longer kept' : 'Kept when you re-plan'); }} />
+            </View>
+            {!narrow && <IconBtn name="heart" on={fav} color={fav ? t.cycle : t.ink} label={fav ? `Remove ${r.name} from favourites` : `Add ${r.name} to favourites`}
+              onPress={() => { update(x => { x.settings.favourites = toggleFavourite(x.settings, r.id); }); toast(fav ? 'Removed from favourites' : 'Added to favourites. It will come up more often'); }} />}
+          </View>}
         </View>;
       })}
       {d.snacks?.length > 0 && <View style={{ paddingVertical: 16, borderBottomWidth: 1, borderColor: t.line, gap: 6 }}>
@@ -231,11 +229,11 @@ function PlanScreen({ data, update, priceFeed, rawFeed, plus, openSheet, regener
         <T>{d.snacks.map(x => recipeById(x).name).join('  •  ')}</T>
       </View>}
     </View>
-    <View style={{ flexDirection: 'row', gap: 8, marginTop: 16, flexWrap: 'wrap' }}>
-      <Btn kind="primary" icon="refresh" title="Plan a new week" onPress={() => regenerate(true)} />
-      <Btn title="Share this week" onPress={() => openSheet({ type: 'share' })} />
-      {locks > 0 && <Btn kind="ghost" title={`Clear ${plural(locks, 'kept meal')}`} onPress={() => regenerate(false)} />}
+    <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
+      <Btn kind="primary" icon="refresh" title="Plan a new week" onPress={() => regenerate(true)} style={{ flex: 1 }} />
+      <Btn kind="outline" title="Share" onPress={() => openSheet({ type: 'share' })} />
     </View>
+    {locks > 0 && <Btn kind="ghost" title={`Clear ${plural(locks, 'kept meal')}`} onPress={() => regenerate(false)} />}
     {!s.leftovers && s.meals.lunch && s.meals.dinner && <TouchableOpacity accessibilityRole="button" onPress={() => { update(x => { x.settings.leftovers = true; }); track('leftovers_on', { from: 'plan' }); }} style={{ marginTop: 14 }}>
       <T muted size={13.5}>Less cooking: <T size={13.5} style={{ textDecorationLine: 'underline' }}>turn some lunches into last night's leftovers</T></T></TouchableOpacity>}
     {!tg && <T muted size={13} style={{ marginTop: 14 }}>{n.protein} g protein and {n.kcal.toLocaleString('en-ZA')} kcal per person today. Turn on Fitness to plan around your training.</T>}
@@ -255,71 +253,72 @@ function ListScreen({ data, update, priceFeed, rawFeed, plus, openSheet, toast }
   const max = Math.max(...Object.values(list.byStore));
   let aisle = '';
   const copy = async () => { await Clipboard.setStringAsync(listAsText(list, s)); toast('List copied'); track('list_copied', { items: main.length }); };
-  const P = { color: t.paperInk };
   const Tabs = <View style={{ flexDirection: 'row', borderBottomWidth: 1, borderColor: t.line, marginBottom: 14 }}>
     {[['week', 'This week'], ['payday', 'Payday shop']].map(([k, l]) => <TouchableOpacity key={k} onPress={() => { setView(k); if (k === 'payday') track('payday_opened', { plus }); }} accessibilityRole="tab" accessibilityState={{ selected: view === k }}
       style={{ paddingVertical: 10, paddingHorizontal: 4, marginRight: 22, minHeight: 44, borderBottomWidth: view === k ? 2 : 0, borderColor: t.ink }}>
-      <T font={view === k ? 'semi' : 'body'} color={view === k ? t.ink : t.muted}>{l}</T></TouchableOpacity>)}
+      <T size={12} font={view === k ? 'semi' : 'body'} color={view === k ? t.ink : t.muted} style={{ letterSpacing: 1.6, textTransform: 'uppercase' }}>{l}</T></TouchableOpacity>)}
   </View>;
-  if (view === 'payday') return <View>{Tabs}<PaydayView data={data} priceFeed={priceFeed} plus={plus} openSheet={openSheet} toast={toast} /></View>;
+  const Title = <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingTop: 22, paddingBottom: 6 }}>
+    <H size={30}>Groceries</H>
+    {view === 'week' && <T muted size={13}>{left} of {main.length} to get</T>}
+  </View>;
+  if (view === 'payday') return <View>{Title}{Tabs}<PaydayView data={data} priceFeed={priceFeed} plus={plus} openSheet={openSheet} toast={toast} /></View>;
+  const whatsapp = () => { Linking.openURL(`https://wa.me/?text=${encodeURIComponent(listAsText(list, s))}`); track('list_copied', { items: main.length, via: 'whatsapp' }); };
   return <View>
+    {Title}
     {Tabs}
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-      {Object.keys(STORES).map(k => {
+    <View accessibilityRole="radiogroup" accessibilityLabel="Store" style={{ flexDirection: 'row', borderWidth: 1, borderColor: t.line }}>
+      {Object.keys(STORES).map((k, i) => {
         const on = s.store === k;
-        return <TouchableOpacity key={k} onPress={() => update(d => { d.settings.store = k; })} accessibilityState={{ selected: on }}
-          style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, borderWidth: on ? 2 : 1, borderColor: on ? t.ink : t.line, backgroundColor: on ? t.accentSoft : 'transparent', borderRadius: 0, paddingVertical: on ? 9 : 10, paddingHorizontal: on ? 13 : 14, marginRight: -7, minHeight: 44 }}>
-          <T size={13.5}>{shortStore(k)}</T><T size={13.5} color={t.muted}>{money(list.byStore[k])}</T>
+        return <TouchableOpacity key={k} onPress={() => update(d => { d.settings.store = k; })} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`${shortStore(k)}, about ${money(list.byStore[k])}`}
+          style={{ flex: 1, alignItems: 'center', gap: 2, paddingVertical: 8, minHeight: 52, borderLeftWidth: i ? 1 : 0, borderColor: t.line, backgroundColor: on ? t.accentSoft : 'transparent', ...(on ? { borderWidth: 2, borderColor: t.ink, borderLeftWidth: 2, margin: -1 } : null) }}>
+          <T size={10} muted={!on} numberOfLines={1} style={{ letterSpacing: 0.8, textTransform: 'uppercase' }}>{STORE_ABBR[k]}</T>
+          <H size={16}>{money(list.byStore[k])}</H>
         </TouchableOpacity>;
       })}
-    </ScrollView>
-    <View style={{ flexDirection: 'row', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
-      <Btn kind="primary" icon="copy" title="Copy list" onPress={copy} />
-      <Btn icon="text" title="View as text" onPress={() => openSheet({ type: 'text' })} />
-      {Object.keys(data.checked).length > 0 && <Btn kind="ghost" title="Untick all" onPress={() => update(d => { d.checked = {}; })} />}
     </View>
 
-    <View style={[{ marginTop: 16 }, shadow]}>
-      <View style={{ backgroundColor: t.paper, paddingHorizontal: 20, paddingTop: 22, paddingBottom: 14 }}>
-        <View style={{ alignItems: 'center', gap: 2, paddingBottom: 10 }}>
-          <T font="slipSemi" size={14} style={[P, { letterSpacing: 5 }]}>TAFEL</T><T font="slip" size={11} color={t.paperMuted} style={{ letterSpacing: 1.5, textTransform: 'uppercase' }}>Shopping list, {shortStore(s.store)}</T>
-          <T font="slip" size={12} color={t.paperMuted}>Week of {weekStart().toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' })}, {householdLabel(s)}</T>
-          <T font="slip" size={12} color={t.paperMuted}>{left} of {plural(main.length, 'item')} still to get</T>
-        </View>
-        <Dashed color={t.paperLine} />
-        {main.map(i => {
-          const head = i.aisle !== aisle ? (aisle = i.aisle) : null;
-          const done = !!data.checked[i.id];
-          return <View key={i.id}>
-            {head && <T font="slipSemi" size={12.5} color={t.paperMuted} style={{ marginTop: 14, marginBottom: 2 }}>{head}</T>}
-            <TouchableOpacity onPress={() => update(d => { if (done) delete d.checked[i.id]; else d.checked[i.id] = true; })} accessibilityRole="checkbox" accessibilityState={{ checked: done }}
-              style={{ flexDirection: 'row', gap: 8, paddingVertical: 5, alignItems: 'flex-start' }}>
-              <View style={{ width: 16, height: 16, borderRadius: 0, borderWidth: 1.5, borderColor: done ? t.paperInk : '#8b8e8f', backgroundColor: done ? t.paperInk : 'transparent', marginTop: 2, alignItems: 'center', justifyContent: 'center' }}>
-                {done && <Icon name="check" size={12} color={t.paper} />}</View>
-              <View style={{ flex: 1 }}>
-                <T font="slip" size={13.5} style={[P, done && { textDecorationLine: 'line-through', color: '#8b8e8f' }]}>{i.packs > 1 ? i.packs + ' × ' : ''}{i.name}</T>
-                {i.special && <T font="slip" size={12} color="#1e6b4a">Special{i.special.label ? ` (${i.special.label})` : ''}, usually {money2(i.special.was)}{i.special.until ? `, until ${shortDate(i.special.until)}` : ''}</T>}
-                <View style={{ flexDirection: 'row', gap: 10 }}>
-                  <T font="slip" size={12} color={t.paperMuted}>uses {i.unit === 'ea' ? Math.ceil(i.qty - 0.05) : formatQty(i)}</T>
-                  <TouchableOpacity onPress={() => Linking.openURL(storeSearchUrl(s.store, i))} accessibilityLabel={`Find ${i.name} at ${shortStore(s.store)}`}>
-                    <T font="slip" size={12} color="#1e6b4a" style={{ textDecorationLine: 'underline' }}>find</T></TouchableOpacity>
-                </View>
+    <View style={{ marginTop: 16, backgroundColor: t.card, borderWidth: 1, borderColor: t.line, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 10 }}>
+      {main.map(i => {
+        const head = i.aisle !== aisle ? (aisle = i.aisle) : null;
+        const done = !!data.checked[i.id];
+        return <View key={i.id}>
+          {head && <T muted size={10.5} style={{ letterSpacing: 1.8, textTransform: 'uppercase', marginTop: 14, marginBottom: 2 }}>{head}</T>}
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderColor: t.faint }}>
+            <TouchableOpacity onPress={() => update(d => { if (done) delete d.checked[i.id]; else d.checked[i.id] = true; })} accessibilityRole="checkbox" accessibilityState={{ checked: done }} accessibilityLabel={i.name}
+              style={{ flexDirection: 'row', flex: 1, gap: 10, alignItems: 'flex-start', minHeight: 40 }}>
+              <View style={{ width: 18, height: 18, borderWidth: 1.5, borderColor: t.ink, backgroundColor: done ? t.ink : 'transparent', marginTop: 2, alignItems: 'center', justifyContent: 'center' }}>
+                {done && <Icon name="check" size={13} color={t.bg} />}</View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <T size={14.5} style={done && { textDecorationLine: 'line-through', color: t.control }}>{i.packs > 1 ? i.packs + ' × ' : ''}{i.name}</T>
+                {i.special ? <T size={12} color={t.oil}>Special{i.special.label ? ` (${i.special.label})` : ''}, usually {money2(i.special.was)}{i.special.until ? ` · until ${shortDate(i.special.until)}` : ''}</T>
+                  : <T muted size={12}>uses {i.unit === 'ea' ? Math.ceil(i.qty - 0.05) : formatQty(i)}</T>}
               </View>
-              <T font="slip" size={13.5} style={P}>{money2(i.cost)}</T>
             </TouchableOpacity>
-          </View>;
-        })}
-        <View style={{ marginTop: 12 }}><Dashed color={t.paperLine} /></View>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingTop: 10 }}>
-          <T font="slipSemi" size={16} style={P}>Estimated total</T><T font="slipSemi" size={16} style={P}>{money2(list.total)}</T></View>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <T font="slip" size={12} color={t.paperMuted}>Budget {money(s.weeklyBudget)}</T>
-          <T font="slip" size={12} color={t.paperMuted}>{list.total > s.weeklyBudget ? money(list.total - s.weeklyBudget) + ' over' : money(s.weeklyBudget - list.total) + ' under'}</T></View>
-        {staples.length > 0 && <><View style={{ marginTop: 12 }}><Dashed color={t.paperLine} /></View>
-          <T font="slip" size={12.5} color={t.paperMuted} style={{ marginTop: 8 }}>Check your cupboard for {staples.map(i => i.name.replace(/ \(.*\)/, '').toLowerCase()).join(', ')}.</T></>}
-        {owned.length > 0 && <T font="slip" size={12.5} color={t.paperMuted} style={{ marginTop: 8 }}>Already in your kitchen, so not counted: {owned.map(i => i.name.replace(/ \(.*\)/, '').toLowerCase()).join(', ')}.</T>}
+            <View style={{ alignItems: 'flex-end', gap: 2 }}>
+              <T size={14}>{money2(i.cost)}</T>
+              <TouchableOpacity onPress={() => Linking.openURL(storeSearchUrl(s.store, i))} accessibilityRole="link" accessibilityLabel={`Find ${i.name} at ${shortStore(s.store)}`} style={{ minHeight: 24 }}>
+                <T muted size={12} style={{ textDecorationLine: 'underline' }}>find</T></TouchableOpacity>
+            </View>
+          </View>
+        </View>;
+      })}
+      {staples.length > 0 && <T muted size={12.5} style={{ marginTop: 12 }}>Check your cupboard for {staples.map(i => i.name.replace(/ \(.*\)/, '').toLowerCase()).join(', ')}.</T>}
+      {owned.length > 0 && <T muted size={12.5} style={{ marginTop: 6 }}>Already in your kitchen, so not counted: {owned.map(i => i.name.replace(/ \(.*\)/, '').toLowerCase()).join(', ')}.</T>}
+    </View>
+
+    <View style={{ marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderColor: t.rule, gap: 12 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <T size={12.5} style={{ letterSpacing: 1.6, textTransform: 'uppercase' }}>Estimated total</T><H size={28}>{money2(list.total)}</H></View>
+      <T muted size={12.5}>{list.total > s.weeklyBudget ? money(list.total - s.weeklyBudget) + ' over' : money(s.weeklyBudget - list.total) + ' under'} your {money(s.weeklyBudget)} budget</T>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Btn kind="primary" title="Send to WhatsApp" onPress={whatsapp} style={{ flex: 1 }} />
+        <Btn kind="outline" title="Copy" onPress={copy} />
       </View>
-      <ZigZag color={t.paper} />
+      <View style={{ flexDirection: 'row', gap: 18, flexWrap: 'wrap' }}>
+        <Btn title="View as text" onPress={() => openSheet({ type: 'text' })} />
+        {Object.keys(data.checked).length > 0 && <Btn kind="ghost" title="Untick all" onPress={() => update(d => { d.checked = {}; })} />}
+      </View>
     </View>
 
     {spare.length > 0 && <Section title="Use it up" lead="Fresh food this week's meals won't finish. Swap one of these in and it won't go to waste.">
@@ -339,7 +338,7 @@ function ListScreen({ data, update, priceFeed, rawFeed, plus, openSheet, toast }
         const cur = k === s.store;
         return <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <T size={13.5} font={cur ? 'semi' : 'body'} style={{ width: 96 }}>{shortStore(k)}</T>
-          <View style={{ flex: 1 }}><Meter value={v} max={max} height={12} color={cur ? t.accent : t.line} /></View>
+          <View style={{ flex: 1 }}><Meter value={v} max={max} height={8} color={cur ? t.ink : t.control} /></View>
           <T size={13.5} font={cur ? 'semi' : 'body'} style={{ width: 66, textAlign: 'right' }}>{money(v)}</T>
         </View>;
       })}
@@ -762,18 +761,19 @@ function AccountSection({ user, ent, billing, onSignOut, openSheet }) {
 
 // ---------- root ----------
 const TABS = [['plan', 'The week'], ['cook', 'Cook'], ['list', 'Groceries'], ['fitness', 'Training'], ['settings', 'Settings']];
+const TAB_SHORT = { plan: 'Week', cook: 'Cook', list: 'List', fitness: 'Training', settings: 'Settings' };
 
 function TabBar({ tab, setTab, wide }) {
   const t = useT();
-  if (wide) return <View style={{ flexDirection: 'row', backgroundColor: t.sunk, borderRadius: 0, padding: 4 }}>
+  if (wide) return <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: 20 }}>
     {TABS.map(([id, l]) => { const on = tab === id; return <TouchableOpacity key={id} onPress={() => setTab(id)} accessibilityRole="tab" accessibilityState={{ selected: on }}
-      style={[{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 7, paddingHorizontal: 14, borderRadius: 0, backgroundColor: on ? t.surface : 'transparent' }, on && shadow]}>
-      <Icon name={id} size={18} color={on ? t.accent : t.muted} /><T size={13.5} font="semi" color={on ? t.accent : t.muted}>{l}</T></TouchableOpacity>; })}
+      style={{ minHeight: 44, justifyContent: 'center', borderBottomWidth: 2, borderColor: on ? t.ink : 'transparent' }}>
+      <T size={11.5} font={on ? 'semi' : 'body'} color={on ? t.ink : t.muted} style={{ letterSpacing: 1.6, textTransform: 'uppercase' }}>{TAB_SHORT[id]}</T></TouchableOpacity>; })}
   </View>;
-  return <SafeAreaView edges={['bottom']} style={{ flexDirection: 'row', backgroundColor: t.surface, borderTopWidth: 1, borderColor: t.line, paddingHorizontal: 8, paddingTop: 6 }}>
-    {TABS.map(([id, l]) => { const on = tab === id; return <TouchableOpacity key={id} onPress={() => setTab(id)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={{ flex: 1, alignItems: 'center', gap: 2, paddingBottom: 6 }}>
-      <View style={{ width: 52, height: 30, borderRadius: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? t.accentSoft : 'transparent' }}><Icon name={id} color={on ? t.accent : t.muted} /></View>
-      <T size={12} font="semi" color={on ? t.accent : t.muted}>{l}</T></TouchableOpacity>; })}
+  return <SafeAreaView edges={['bottom']} style={{ flexDirection: 'row', backgroundColor: t.bg, borderTopWidth: 1, borderColor: t.rule, paddingHorizontal: 4, paddingTop: 8 }}>
+    {TABS.map(([id, l]) => { const on = tab === id; return <TouchableOpacity key={id} onPress={() => setTab(id)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={l} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 5, minHeight: 48, paddingBottom: 8 }}>
+      <View style={{ width: 6, height: 6, backgroundColor: on ? t.ink : 'transparent' }} />
+      <T size={11.5} font={on ? 'semi' : 'body'} color={on ? t.ink : t.muted} style={{ letterSpacing: 0.6 }}>{TAB_SHORT[id]}</T></TouchableOpacity>; })}
   </SafeAreaView>;
 }
 
@@ -902,13 +902,14 @@ function Main() {
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       {gate || <>
         <ScrollView ref={scroll} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32, maxWidth: 760, width: '100%', alignSelf: 'center' }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingTop: wide ? 22 : 12, paddingBottom: wide ? 18 : 12 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 }}>
-              <View style={{ flexShrink: 1 }}><T font="semi" size={15} style={{ letterSpacing: 6 }}>TAFEL</T>
-                <T muted size={12.5} numberOfLines={1}>{householdLabel(s)}, {money(s.weeklyBudget)} a week{s.diets.length ? ', ' + s.diets.map(d => DIETS[d].label.toLowerCase()).join(', ') : ''}</T></View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingTop: wide ? 18 : 6, paddingBottom: wide ? 14 : 6, marginHorizontal: -16, paddingHorizontal: 16, borderBottomWidth: 1, borderColor: theme.rule }}>
+            <T muted size={11.5} numberOfLines={1} style={{ flex: 1, letterSpacing: 1.4, textTransform: 'uppercase' }}>{weekRange()}</T>
+            <T font="semi" size={15} accessibilityRole="header" style={{ letterSpacing: 6.3, marginRight: -6.3 }}>TAFEL</T>
+            <View style={{ flex: 1, alignItems: 'flex-end' }}>
+              {wide ? <TabBar tab={tab} setTab={setTab} wide /> : <IconBtn name="settings" label="Settings" onPress={() => setTab('settings')} />}
             </View>
-            {wide && <TabBar tab={tab} setTab={setTab} wide />}
           </View>
+          <T muted size={12.5} numberOfLines={1} style={{ marginTop: 10 }}>{householdLabel(s)} · {money(s.weeklyBudget)} a week{s.diets.length ? ' · ' + s.diets.map(d => DIETS[d].label.toLowerCase()).join(', ') : ''}</T>
           {incoming && <View style={{ backgroundColor: theme.accentSoft, padding: 14, marginBottom: 8, gap: 10 }}>
             <T size={14.5}>Someone shared their week of meals with you. Use it as your plan? It's sized for your household and diet, and replaces this week's plan.</T>
             <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}><Btn kind="primary" title="Use this week" onPress={adopt} /><Btn kind="ghost" title="No thanks" onPress={() => setIncoming(null)} /></View>

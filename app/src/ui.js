@@ -9,12 +9,14 @@ export const LIGHT = {
   accent: '#454b39', accentInk: '#fbf9f3', accentSoft: '#dfe7d2',
   train: '#85601f', trainSoft: '#f3ead8', bad: '#9a4a35', badSoft: '#f3e2dc', cycle: '#8e4f63', cycleSoft: '#f3e4e8',
   paper: '#dfe7d2', paperInk: '#3d4433', paperLine: '#a9b39a', paperMuted: '#5d6651',
+  card: '#ffffff', faint: '#efede5', oil: '#85601f',
 };
 export const DARK = {
   bg: '#1d201a', surface: '#1d201a', sunk: '#252920', ink: '#e9e6db', muted: '#a3a596', line: '#353a2f', rule: '#e9e6db', control: '#73786a',
   accent: '#e9e6db', accentInk: '#1d201a', accentSoft: '#323a2b',
   train: '#d6a956', trainSoft: '#2f2a1e', bad: '#e08a73', badSoft: '#3a231d', cycle: '#e3a2b4', cycleSoft: '#3a262c',
   paper: '#323a2b', paperInk: '#e4ead9', paperLine: '#56604a', paperMuted: '#b7bfa9',
+  card: '#252920', faint: '#2d3128', oil: '#d6a956',
 };
 const SANS = ', "Helvetica Neue", Helvetica, Arial, sans-serif';
 const SERIF = ', "Bodoni 72", Didot, Georgia, serif';
@@ -47,6 +49,9 @@ const PATHS = {
   run: [['circle', { cx: 14, cy: 4.5, r: 1.8 }], ['path', 'm8 21 3-6 3 2v4M6 12l3-4 4 1 2 3 3 1']],
   cook: [['path', 'M4 10h16v5.5A4.5 4.5 0 0 1 15.5 20h-7A4.5 4.5 0 0 1 4 15.5V10Z'], ['path', 'M2.5 10h19M9 6.5c0-1.2 1.2-1.6 1.2-3M13.8 6.5c0-1.2 1.2-1.6 1.2-3']],
   search: [['circle', { cx: 11, cy: 11, r: 6.5 }], ['path', 'm16 16 4 4']],
+  keep: [['path', 'M6.5 4h11v16.5L12 16.8l-5.5 3.7V4Z']],
+  share: [['path', 'M12 15V4M8 8l4-4 4 4'], ['path', 'M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5']],
+  tag: [['path', 'M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z'], ['circle', { cx: 7.5, cy: 7.5, r: 1.5 }]],
 };
 export function Icon({ name, size = 20, color, filled }) {
   const t = useT();
@@ -70,14 +75,35 @@ export function H({ children, size = 18, style, heavy }) {
 export function Btn({ title, icon, onPress, kind = 'default', style }) {
   const t = useT();
   const primary = kind === 'primary', ghost = kind === 'ghost';
+  if (kind === 'outline') return <TouchableOpacity accessibilityRole="button" onPress={onPress} style={[{
+    alignItems: 'center', justifyContent: 'center', paddingVertical: 13, paddingHorizontal: 18, borderWidth: 1, borderColor: t.ink, minHeight: 48,
+  }, style]}>
+    <T font="semi" size={11.5} style={{ letterSpacing: 1.8, textTransform: 'uppercase' }}>{title}</T>
+  </TouchableOpacity>;
   const fg = primary ? t.accentInk : ghost ? t.muted : t.ink;
   if (!primary) return <TouchableOpacity accessibilityRole="button" onPress={onPress} style={[{ paddingVertical: 12, minHeight: 44, justifyContent: 'center' }, style]}>
     <T color={fg} style={{ textDecorationLine: 'underline' }}>{title}</T></TouchableOpacity>;
   return <TouchableOpacity accessibilityRole="button" onPress={onPress} style={[{
-    alignItems: 'center', justifyContent: 'center', paddingVertical: 14, paddingHorizontal: 22, backgroundColor: t.ink,
+    alignItems: 'center', justifyContent: 'center', paddingVertical: 14, paddingHorizontal: 22, backgroundColor: t.ink, minHeight: 48,
   }, style]}>
     <T font="semi" size={11.5} color={t.bg} style={{ letterSpacing: 1.8, textTransform: 'uppercase' }}>{title}</T>
   </TouchableOpacity>;
+}
+
+// A 44 px square icon button with a spoken label.
+export function IconBtn({ name, label, onPress, on, color }) {
+  const t = useT();
+  return <TouchableOpacity accessibilityRole="button" accessibilityLabel={label} accessibilityState={on === undefined ? undefined : { selected: !!on }} onPress={onPress}
+    style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+    <Icon name={name} size={19} color={color || t.ink} filled={!!on} />
+  </TouchableOpacity>;
+}
+// A small label: 'sage' for good news (specials), 'line' for plain facts (dates).
+export function Tag({ label, tone = 'line', onPress }) {
+  const t = useT();
+  const body = <T size={12.5} color={tone === 'sage' ? (t === DARK ? t.ink : '#3d4433') : t.muted}>{label}</T>;
+  const st = { paddingVertical: 5, paddingHorizontal: 10, backgroundColor: tone === 'sage' ? t.accentSoft : 'transparent', borderWidth: tone === 'sage' ? 0 : 1, borderColor: t.line };
+  return onPress ? <TouchableOpacity accessibilityRole="button" onPress={onPress} style={st}>{body}</TouchableOpacity> : <View style={st}>{body}</View>;
 }
 
 export function Chip({ label, on, onPress }) {
@@ -118,11 +144,10 @@ export function NumInput({ value, onChange, placeholder, prefix, align }) {
   </View>;
 }
 
-export function Meter({ value, max, over, height = 10, color }) {
+export function Meter({ value, max, over, height = 6, color }) {
   const t = useT();
-  return <View style={{ height: 3, justifyContent: 'center' }}>
-    <View style={{ position: 'absolute', left: 0, right: 0, height: 1, backgroundColor: t.line }} />
-    <View style={{ width: Math.min(100, (value / max) * 100) + '%', height: 3, backgroundColor: color || (over ? t.bad : t.ink) }} />
+  return <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: Math.round(max), now: Math.round(value) }} style={{ height, backgroundColor: t.line }}>
+    <View style={{ width: Math.min(100, (value / max) * 100) + '%', height, backgroundColor: color || (over ? t.bad : t.ink) }} />
   </View>;
 }
 
