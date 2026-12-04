@@ -39,6 +39,7 @@ const money = n => 'R' + Math.round(n).toLocaleString('en-ZA').replace(/ /g, ' 
 const money2 = n => 'R' + n.toFixed(2);
 const plural = (n, w) => n === 1 ? `1 ${w}` : `${n} ${w === 'person' ? 'people' : w + 's'}`;
 const shortStore = k => ({ shoprite: 'Shoprite', checkers: 'Checkers', pnp: 'Pick n Pay', spar: 'Spar', woolworths: 'Woolworths' }[k]);
+const APPEARANCES = { light: 'Light', dark: 'Dark', system: 'Match device' };
 const STORE_ABBR = { shoprite: 'Shoprite', checkers: 'Checkers', pnp: 'PnP', spar: 'Spar', woolworths: 'Woolies' };
 const todayIdx = () => (new Date().getDay() + 6) % 7;
 const weekStart = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - todayIdx()); return d; };
@@ -468,7 +469,7 @@ function FitnessScreen({ data, update, regenerate, cycle, setCycle, plus, openSh
 }
 
 // ---------- settings ----------
-function SettingsScreen({ data, update, priceFeed, user, onSignOut, ent, billing, openSheet, toast }) {
+function SettingsScreen({ data, update, priceFeed, user, onSignOut, ent, billing, openSheet, toast, appearance, setAppearance }) {
   const t = useT();
   const s = data.settings;
   const toggle = (k, v) => update(d => { const a = d.settings[k]; const i = a.indexOf(v); if (i >= 0) a.splice(i, 1); else a.push(v); });
@@ -499,6 +500,9 @@ function SettingsScreen({ data, update, priceFeed, user, onSignOut, ent, billing
       <Field label="Meals to plan"><Chips>{['breakfast', 'lunch', 'dinner'].map(m => <Chip key={m} label={cap(m)} on={s.meals[m]} onPress={() => update(d => { d.settings.meals[m] = !s.meals[m]; })} />)}</Chips></Field>
       <SwitchRow title="Count pantry staples in the total" sub="Oil, spices, flour, stock cubes and sauces" value={s.includeStaples} onChange={v => update(d => { d.settings.includeStaples = v; })} />
       <SwitchRow title="Cook once, eat twice" sub="Some lunches become the night before's dinner, made as a double batch. Less cooking, less waste." value={s.leftovers} onChange={v => { update(d => { d.settings.leftovers = v; }); track('leftovers_' + (v ? 'on' : 'off'), { from: 'settings' }); }} />
+    </Section>
+    <Section title="Appearance">
+      <Chips>{Object.entries(APPEARANCES).map(([k, l]) => <Chip key={k} label={l} on={appearance === k} onPress={() => setAppearance(k)} />)}</Chips>
     </Section>
     <InstallSection />
     <Section title="Weekly reminder" lead="A Sunday-afternoon nudge to plan the week ahead, added to your own calendar. It takes five minutes.">
@@ -779,7 +783,13 @@ function TabBar({ tab, setTab, wide }) {
 
 function Main() {
   const scheme = useColorScheme();
-  const theme = scheme === 'dark' ? DARK : LIGHT;
+  // Light by default (the paper-and-olive look); dark or "match device" are choices in Settings.
+  // Kept on this device, so it applies before sign-in too.
+  const [appearance, setAppearanceRaw] = useState('light');
+  useEffect(() => { AsyncStorage.getItem('tafel-appearance').then(v => { if (APPEARANCES[v]) setAppearanceRaw(v); }).catch(() => {}); }, []);
+  const setAppearance = v => { setAppearanceRaw(v); AsyncStorage.setItem('tafel-appearance', v).catch(() => {}); };
+  const dark = (appearance === 'system' ? scheme : appearance) === 'dark';
+  const theme = dark ? DARK : LIGHT;
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     let el = document.getElementById('tafel-scrollbars');
@@ -897,16 +907,21 @@ function Main() {
   const s = data?.settings;
   return <ThemeCtx.Provider value={theme}>
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'left', 'right']}>
-      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      <StatusBar style={dark ? 'light' : 'dark'} />
       {gate || <>
         <ScrollView ref={scroll} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32, maxWidth: 760, width: '100%', alignSelf: 'center' }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingTop: wide ? 18 : 6, paddingBottom: wide ? 14 : 6, marginHorizontal: -16, paddingHorizontal: 16, borderBottomWidth: 1, borderColor: theme.rule }}>
+          {wide ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 24, paddingTop: 18, paddingBottom: 10, marginHorizontal: -16, paddingHorizontal: 16, borderBottomWidth: 1, borderColor: theme.rule }}>
+            <View style={{ gap: 2 }}>
+              <T font="semi" size={15} accessibilityRole="header" style={{ letterSpacing: 6.3 }}>TAFEL</T>
+              <T muted size={11} style={{ letterSpacing: 1.4, textTransform: 'uppercase' }}>{weekRange()}</T>
+            </View>
+            <TabBar tab={tab} setTab={setTab} wide />
+          </View>
+          : <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingTop: 6, paddingBottom: 6, marginHorizontal: -16, paddingHorizontal: 16, borderBottomWidth: 1, borderColor: theme.rule }}>
             <T muted size={11.5} numberOfLines={1} style={{ flex: 1, letterSpacing: 1.4, textTransform: 'uppercase' }}>{weekRange()}</T>
             <T font="semi" size={15} accessibilityRole="header" style={{ letterSpacing: 6.3, marginRight: -6.3 }}>TAFEL</T>
-            <View style={{ flex: 1, alignItems: 'flex-end' }}>
-              {wide ? <TabBar tab={tab} setTab={setTab} wide /> : <IconBtn name="settings" label="Settings" onPress={() => setTab('settings')} />}
-            </View>
-          </View>
+            <View style={{ flex: 1, alignItems: 'flex-end' }}><IconBtn name="settings" label="Settings" onPress={() => setTab('settings')} /></View>
+          </View>}
           <T muted size={12.5} numberOfLines={1} style={{ marginTop: 10 }}>{householdLabel(s)} · {money(s.weeklyBudget)} a week{s.diets.length ? ' · ' + s.diets.map(d => DIETS[d].label.toLowerCase()).join(', ') : ''}</T>
           {incoming && <View style={{ backgroundColor: theme.accentSoft, padding: 14, marginBottom: 8, gap: 10 }}>
             <T size={14.5}>Someone shared their week of meals with you. Use it as your plan? It's sized for your household and diet, and replaces this week's plan.</T>
@@ -920,7 +935,7 @@ function Main() {
           {tab === 'cook' && <CookScreen data={view} update={update} priceFeed={feed} openSheet={openSheet} />}
           {tab === 'list' && <ListScreen data={view} update={update} priceFeed={feed} rawFeed={priceFeed} plus={plus} openSheet={openSheet} toast={toast} />}
           {tab === 'fitness' && <FitnessScreen data={data} update={update} regenerate={regenerate} cycle={cycle} setCycle={setCycle} plus={plus} openSheet={openSheet} />}
-          {tab === 'settings' && <SettingsScreen data={data} update={update} priceFeed={feed} user={user} onSignOut={doSignOut} ent={ent} billing={billing} openSheet={openSheet} toast={toast} />}
+          {tab === 'settings' && <SettingsScreen data={data} update={update} priceFeed={feed} user={user} onSignOut={doSignOut} ent={ent} billing={billing} openSheet={openSheet} toast={toast} appearance={appearance} setAppearance={setAppearance} />}
         </ScrollView>
         {!wide && <TabBar tab={tab} setTab={setTab} />}
         <Sheet sheet={sheet} data={view} update={update} priceFeed={feed} close={() => setSheet(null)} toast={toast} cyc={cyc} openSheet={openSheet} plus={plus} ent={ent} billing={billing} />
