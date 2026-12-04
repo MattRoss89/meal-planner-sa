@@ -25,4 +25,4 @@ jobs:
           sleep 2
           node scripts/diag-cycle.cjs
       - uses: actions/upload-artifact@v4
-        with: { name: diag, path: diag.png }
+        with: { name: diag, path: diag-*.png }
