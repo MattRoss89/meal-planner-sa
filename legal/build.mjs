@@ -61,12 +61,13 @@ const privacy = page('Privacy policy', `
 <h2>Why we use it</h2>
 <ul><li>To create your meal plans, grocery lists and targets, and keep them in sync between your devices.</li>
 <li>To run your free trial and subscription, and tell you about billing.</li>
+<li>If you turn on price reports, to check and improve Tafel's price estimates for everyone.</li>
 <li>To keep the service secure and fix problems.</li></ul>
 <p>We rely on your consent and on performing our agreement with you. We don't sell your information, use it for advertising or send marketing without your separate consent.</p>
 <h2>Who we share it with</h2>
 <ul><li><b>Google (Firebase)</b> hosts the app, handles sign-in and stores your data. Your planner data is stored in Google's Johannesburg region; Google may process some data, such as sign-in, outside South Africa under its own data protection terms.</li>
 <li><b>Paystack</b> processes subscription payments and receives your email address and payment details directly. Paystack may process data outside South Africa under its own privacy policy and card-industry security standards.</li></ul>
-<p>We only share information with others where the law requires it.</p>
+<p>When you share a week with someone, the link you send contains only the meals in that week. It doesn't include your name, email, household, budget, prices or health details. Apart from that, we only share information with others where the law requires it.</p>
 <h2>How long we keep it</h2>
 <p>We keep your account and planner data while your account is active. If you ask us to delete your account, we delete it within 30 days. Records of payments are kept for five years, as tax law requires.</p>
 <h2>Security</h2>
@@ -74,9 +75,9 @@ const privacy = page('Privacy policy', `
 <h2>Your rights</h2>
 <p>You can ask to see the personal information we hold about you, correct it, delete it or object to how we use it, by emailing ${mail}. We'll respond within 30 days. If you're unhappy with our response, you can complain to the Information Regulator at <a href="https://inforegulator.org.za">inforegulator.org.za</a>.</p>
 <h2>Cookies and storage</h2>
-<p>Tafel uses your browser's storage to keep you signed in and remember your plan. We don't use advertising or tracking cookies.</p>
+<p>Tafel uses your browser's storage to keep you signed in and remember your plan. On the web, it also saves a copy of the app and the latest prices on your device, so it opens without a connection. You can remove these by clearing your browser's data for Tafel or uninstalling the app. We don't use advertising or tracking cookies.</p>
 <h2>Children</h2>
-<p>Tafel is a paid service intended for people aged 18 and over.</p>
+<p>Tafel is intended for people aged 18 and over.</p>
 <h2>Changes</h2>
 <p>If we change this policy in a way that matters, we'll tell you in the app before the change takes effect. Our PAIA manual is at <a href="/paia.html">/paia.html</a>.</p>`);
 
@@ -86,6 +87,7 @@ const terms = page('Terms of use', `
 <p>Tafel plans weekly meals around your budget, dietary needs and training, and builds a grocery list with estimated prices at South African stores.</p>
 <h2>Estimates, not quotes</h2>
 <ul><li>Prices are estimates based on regular shelf prices, refreshed monthly, and on a price index for comparing stores. Actual prices vary by store, region, specials and date.</li>
+<li>With Tafel Plus, specials are checked once a week. A special may end early, sell out, apply only at some branches or need a loyalty card, so check the price in store. Stores are always compared at regular prices.</li>
 <li>Nutrition and training targets are general estimates. They are not medical or dietetic advice. Check with a qualified professional if you have a medical condition, allergy or specific dietary need, and always check food labels.</li>
 <li>Tafel is not affiliated with or endorsed by Checkers, Shoprite, Pick n Pay, Spar or Woolworths. Store names are used only to describe where prices apply.</li></ul>
 <h2>Free plan, Tafel Plus and the free trial</h2>
