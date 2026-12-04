@@ -87,7 +87,9 @@ jobs:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           projectId: ${{ vars.FIREBASE_PROJECT_ID }}
-          channelId: ${{ github.event_name == 'pull_request' && '' || 'live' }}
+          # A pull request deploys to its own preview channel (pr-<number>), never the live site.
+          # (`cond && '' || 'live'` always gave 'live', because '' counts as false.)
+          channelId: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'live' }}
           expires: 7d
           entryPoint: .
       # Billing (Cloud Functions + database rules), live only. Turned on by the repo variable DEPLOY_BILLING=true
