@@ -102,7 +102,25 @@ describe('offline after a deploy', () => {
     copyFileSync(new URL('../app/public/sw.js', import.meta.url).pathname, join(dir, 'sw.js'));
     execFileSync('node', [new URL('../app/scripts/pwa.mjs', import.meta.url).pathname, dir]);
     const sw = readFileSync(join(dir, 'sw.js'), 'utf8');
-    assert.match(sw, /'\/_expo\/static\/js\/web\/index-abc\.js'/);
-    assert.match(sw, /'\/assets\/vendor\/fonts\/Hanken\.ttf'/);
+    assert.match(sw, /"\/_expo\/static\/js\/web\/index-abc\.js"/);
+    assert.match(sw, /"\/assets\/vendor\/fonts\/Hanken\.ttf"/);
+  });
+});
+
+describe('re-review fixes', () => {
+  test('choosing "Leftovers" in the swap list keeps the dish through a re-plan', () => {
+    const s = C.mergeSettings({ leftovers: true });
+    const base = plan(s).plan;
+    const i = base.days.findIndex((d, k) => k > 0 && !d.leftover && d.lunch);
+    const swapped = C.applySwap(base, i, 'lunch', C.LEFTOVER, s);
+    const locked = C.keepLeftover({}, swapped, i);
+    for (let seed = 1; seed <= 5; seed++) assert.equal(plan(s, { locked: C.validLocks(locked, s), seed }).plan.days[i].lunch, swapped.days[i].lunch, `seed ${seed}`);
+  });
+  test('your own typed prices don\'t make other stores look cheaper', () => {
+    const p = { days: C.DAYS.map(() => ({ breakfast: null, lunch: null, dinner: 'd_bolognese', snacks: [] })) };
+    const s = C.mergeSettings({});
+    const plain = C.cheaperElsewhere(C.buildList(p, s, null, null), s);
+    const dear = C.cheaperElsewhere(C.buildList(p, s, null, { mince: 200, pasta: 30, onion: 40 }), s);
+    assert.equal(dear && dear.saving, plain && plain.saving);
   });
 });

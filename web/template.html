@@ -557,7 +557,7 @@ document.addEventListener('click',async e=>{
   if(t.dataset.more){state.cookMore={...(state.cookMore||{}),[t.dataset.more]:true};render();return}
   if(t.dataset.swap){openSheet({type:'swap',key:t.dataset.swap});return}
   if(t.dataset.recipe){openSheet({type:'recipe',id:t.dataset.recipe});return}
-  if(t.dataset.pick){const [d,slot]=sheet.key.split(':');state.plan=applySwap(state.plan,+d,slot,t.dataset.pick,s,cyc());state.locked[sheet.key]=t.dataset.pick;sheet=null;save();render();toast('Meal swapped and kept');return}
+  if(t.dataset.pick){const [d,slot]=sheet.key.split(':'),lo=t.dataset.pick===LEFTOVER;state.plan=applySwap(state.plan,+d,slot,t.dataset.pick,s,cyc());if(lo)state.locked=keepLeftover(state.locked,state.plan,+d);else state.locked[sheet.key]=t.dataset.pick;sheet=null;save();render();toast(lo?'Leftovers it is, kept with last night\'s dinner':'Meal swapped and kept');return}
   if(t.dataset.chip){const arr=s[t.dataset.chip];const i=arr.indexOf(t.dataset.val);if(i>=0)arr.splice(i,1);else arr.push(t.dataset.val);save();render();return}
   if(t.dataset.meal){s.meals[t.dataset.meal]=!s.meals[t.dataset.meal];save();render();return}
   const a=t.dataset.act;

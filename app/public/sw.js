@@ -29,14 +29,13 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // Pages: the network first, so a deploy shows straight away; the saved app when offline or
-  // when the network is too slow. Only the app's start page is saved, not payment callbacks.
+  // Pages: the network first, so a deploy shows straight away. For the app itself (not the
+  // legal pages), the copy saved at install takes over when offline or after 4 s on a weak signal.
+  // Page loads are never saved here: install saves the start page with its matching scripts.
   if (req.mode === 'navigate' && url.origin === location.origin) {
-    const saved = () => caches.match('/', { cacheName: SHELL }).then(r => r || caches.match('/'));
-    const net = fetch(req).then(res => {
-      if (res && res.ok && url.pathname === '/' && !url.search.includes('reference=')) e.waitUntil(caches.open(SHELL).then(c => c.put('/', res.clone())));
-      return res;
-    });
+    if (url.pathname.endsWith('.html')) return;
+    const net = fetch(req);
+    const saved = () => caches.match('/', { cacheName: SHELL });
     const slow = new Promise(resolve => setTimeout(resolve, PAGE_TIMEOUT_MS)).then(saved);
     e.respondWith(Promise.race([net.catch(saved), slow.then(r => r || net)]).then(r => r || net));
     return;

@@ -809,7 +809,9 @@ function cheaperElsewhere(list, settings) {
   const own = settings.store;
   const best = Object.entries(list.byStore).filter(([st]) => st !== own).sort((a, b) => a[1] - b[1])[0];
   if (!best) return null;
-  const saving = Math.round(list.total - best[1]);
+  // Your side counts this week's specials but not prices you typed in: other stores are
+  // estimates, so comparing them with your real prices would invent savings.
+  const saving = Math.round((list.byStore[own] - (list.specialSaving || 0)) - best[1]);
   return saving > 5 ? { store: best[0], saving } : null;
 }
 
@@ -1116,8 +1118,15 @@ function toggleKeep(locked, plan, dayIdx, slot) {
   const key = `${dayIdx}:${slot}`, day = plan.days[dayIdx];
   const lo = slot === 'lunch' && day.leftover && dayIdx > 0;
   if (out[key]) { delete out[key]; if (lo) delete out[`${dayIdx - 1}:dinner`]; return out; }
-  if (lo) { out[key] = LEFTOVER; if (plan.days[dayIdx - 1].dinner) out[`${dayIdx - 1}:dinner`] = plan.days[dayIdx - 1].dinner; }
-  else if (day[slot]) out[key] = day[slot];
+  if (lo) return keepLeftover(out, plan, dayIdx);
+  if (day[slot]) out[key] = day[slot];
+  return out;
+}
+// Lock a leftover lunch together with the dinner it comes from (Keep button, swap list, shared weeks).
+function keepLeftover(locked, plan, dayIdx) {
+  const out = { ...(locked || {}), [`${dayIdx}:lunch`]: LEFTOVER };
+  const prev = dayIdx > 0 && plan.days[dayIdx - 1].dinner;
+  if (prev) out[`${dayIdx - 1}:dinner`] = prev;
   return out;
 }
 
@@ -1840,7 +1849,7 @@ document.addEventListener('click',async e=>{
   if(t.dataset.more){state.cookMore={...(state.cookMore||{}),[t.dataset.more]:true};render();return}
   if(t.dataset.swap){openSheet({type:'swap',key:t.dataset.swap});return}
   if(t.dataset.recipe){openSheet({type:'recipe',id:t.dataset.recipe});return}
-  if(t.dataset.pick){const [d,slot]=sheet.key.split(':');state.plan=applySwap(state.plan,+d,slot,t.dataset.pick,s,cyc());state.locked[sheet.key]=t.dataset.pick;sheet=null;save();render();toast('Meal swapped and kept');return}
+  if(t.dataset.pick){const [d,slot]=sheet.key.split(':'),lo=t.dataset.pick===LEFTOVER;state.plan=applySwap(state.plan,+d,slot,t.dataset.pick,s,cyc());if(lo)state.locked=keepLeftover(state.locked,state.plan,+d);else state.locked[sheet.key]=t.dataset.pick;sheet=null;save();render();toast(lo?'Leftovers it is, kept with last night\'s dinner':'Meal swapped and kept');return}
   if(t.dataset.chip){const arr=s[t.dataset.chip];const i=arr.indexOf(t.dataset.val);if(i>=0)arr.splice(i,1);else arr.push(t.dataset.val);save();render();return}
   if(t.dataset.meal){s.meals[t.dataset.meal]=!s.meals[t.dataset.meal];save();render();return}
   const a=t.dataset.act;

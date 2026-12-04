@@ -18,7 +18,7 @@ import {
   recipeById, recipeNutrition, dayNutrition, generatePlan, alternatives, applySwap, storeSearchUrl,
   pantryChoices, cookFromPantry, placeRecipe, COOK_TIMES, canLeaveOut, standInQty,
   PRICE_NOTE, perPlate, activeSpecials, useItUp, buildPaydayList, paydayAsText, LEFTOVER,
-  encodePlan, decodePlan, shareText, reminderCalendarUrl, reminderICS, specialsNote, toggleKeep, cheaperElsewhere, regularPrice,
+  encodePlan, decodePlan, shareText, reminderCalendarUrl, reminderICS, specialsNote, toggleKeep, keepLeftover, cheaperElsewhere, regularPrice,
 } from './src/core';
 import {
   firebaseReady, watchUser, signInWithGoogleWeb, signInWithGoogleIdToken, signOut,
@@ -617,7 +617,7 @@ function Sheet({ sheet, data, update, priceFeed, close, toast, cyc, openSheet, p
     body = <><H size={22}>Swap {DAYS[d]} {slot}</H><T muted size={14} style={{ marginBottom: 10 }}>Sorted by what it does to this week's total.</T>
       {alts.map(a => {
         const dl = Math.round(a.total - cur), pick = a.leftover ? LEFTOVER : a.recipe.id;
-        return <TouchableOpacity key={a.leftover ? 'leftover' : a.recipe.id} onPress={() => { update(x => { x.plan = applySwap(x.plan, +d, slot, pick, s, cyc); x.locked[sheet.key] = pick; }); close(); toast(a.leftover ? 'Leftovers it is' : 'Meal swapped and kept'); }}
+        return <TouchableOpacity key={a.leftover ? 'leftover' : a.recipe.id} onPress={() => { update(x => { x.plan = applySwap(x.plan, +d, slot, pick, s, cyc); x.locked = a.leftover ? keepLeftover(x.locked, x.plan, +d) : { ...x.locked, [sheet.key]: pick }; }); close(); toast(a.leftover ? 'Leftovers it is' : 'Meal swapped and kept'); }}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, borderBottomWidth: 1, borderColor: t.line }}>
           <View style={{ flex: 1 }}><T font="semi">{a.leftover ? `Leftovers: ${a.recipe.name}` : `${a.favourite ? '♥ ' : ''}${a.recipe.name}`}</T><T muted size={13}>{a.recipe.mins} min, {a.nutrition.protein} g protein, {a.nutrition.kcal} kcal{cyc && (cyc[+d].phase === 'period' || cyc[+d].phase === 'recovery') ? `, ${a.nutrition.iron} mg iron` : ''}</T></View>
           <T size={13.5} font="semi" color={dl > 0 ? t.bad : dl < 0 ? t.accent : t.muted}>{dl === 0 ? 'Same cost' : (dl > 0 ? '+' : '−') + money(Math.abs(dl))}</T>

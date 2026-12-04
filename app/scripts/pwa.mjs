@@ -43,6 +43,6 @@ const walk = d => existsSync(d) ? readdirSync(d).flatMap(n => { const p = join(d
 const assets = [...walk(root + '_expo'), ...walk(root + 'assets')]
   .filter(p => /\.(js|css|ttf|otf|woff2?|png|svg)$/.test(p))
   .map(p => '/' + relative(root, p).split('\\').join('/'));
-writeFileSync(sw, readFileSync(sw, 'utf8').replace(/__BUILD__/g, build).replace('/*__ASSETS__*/', assets.map(a => `, '${a}'`).join('')));
+writeFileSync(sw, readFileSync(sw, 'utf8').replace(/__BUILD__/g, build).replace('/*__ASSETS__*/', assets.map(a => ', ' + JSON.stringify(a)).join('')));
 console.log(`pwa: ${assets.length} scripts and fonts precached`);
 console.log('pwa: index.html and sw.js ready (build ' + build + ')');
