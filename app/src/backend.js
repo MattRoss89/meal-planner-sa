@@ -6,7 +6,7 @@ import {
   getAuth, initializeAuth, onAuthStateChanged, signOut as fbSignOut,
   GoogleAuthProvider, signInWithPopup, signInWithCredential,
 } from 'firebase/auth';
-import { getFirestore, doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
+import { getFirestore, doc, getDoc, setDoc, onSnapshot, addDoc, collection } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { FIREBASE_CONFIG, PRICE_FEED_URL } from './config';
 
@@ -78,7 +78,7 @@ export async function loadPriceFeed() {
 }
 
 // ---------- Trial and subscription ----------
-export { TRIAL_DAYS, PRICE, entitlement } from './billing';
+export { TRIAL_DAYS, PRICE, PLUS_FEATURES, entitlement } from './billing';
 export const APP_URL = 'https://meal-planner-sa.web.app';
 
 const call = name => async data => (await httpsCallable(fns, name)(data)).data;
@@ -90,4 +90,17 @@ export const manageSubscription = () => call('manageSubscription')();
 export function watchAccount(user, cb) {
   if (!db || !user) { cb(null); return () => {}; }
   return onSnapshot(doc(db, 'accounts', user.uid), s => cb(s.exists() ? s.data() : null), () => cb(null));
+}
+
+// ---------- Price reports ----------
+// When someone opts in, prices they type are sent anonymously (item, price, store, date;
+// no account id) so the monthly estimates can be checked against what people really pay.
+const reported = {};
+export function reportPrice(user, item, price, store) {
+  if (!db || !user || !(price > 0)) return;
+  clearTimeout(reported[item]);
+  reported[item] = setTimeout(() => {
+    addDoc(collection(db, 'priceReports'), { item, price: Number(price), store, at: new Date().toISOString().slice(0, 10) })
+      .catch(e => console.warn('price report failed', e));
+  }, 2500);
 }

@@ -18,21 +18,27 @@ describe('trial and access', () => {
     const e = entitlement(newTrial('a@b.co', NOW - 25 * DAY), NOW);
     assert.equal(e.ok, true); assert.equal(e.kind, 'trial'); assert.equal(e.daysLeft, 5);
   });
-  test('after the trial with no subscription: blocked', () => {
-    assert.deepEqual(entitlement(newTrial('a@b.co', NOW - 31 * DAY), NOW), { ok: false, kind: 'trial_over' });
+  test('after the trial with no subscription: the free plan, without Plus', () => {
+    assert.deepEqual(entitlement(newTrial('a@b.co', NOW - 31 * DAY), NOW), { ok: true, plus: false, kind: 'free' });
+  });
+  test('the trial and every paid state include Plus', () => {
+    assert.equal(entitlement(newTrial('a@b.co', NOW), NOW).plus, true);
+    assert.equal(entitlement({ trialEndsAt: 0, subscription: { status: 'active' } }, NOW).plus, true);
   });
   test('active subscription: allowed', () => {
     assert.equal(entitlement({ trialEndsAt: 0, subscription: { status: 'active' } }, NOW).ok, true);
   });
-  test('cancelled but paid up: allowed until the period ends, then blocked', () => {
+  test('cancelled but paid up: Plus until the period ends, then the free plan', () => {
     const acct = { trialEndsAt: 0, subscription: { status: 'cancelling', nextPaymentAt: NOW + 3 * DAY } };
-    assert.equal(entitlement(acct, NOW).ok, true);
+    assert.equal(entitlement(acct, NOW).plus, true);
     assert.equal(entitlement(acct, NOW + 4 * DAY).kind, 'lapsed');
+    assert.equal(entitlement(acct, NOW + 4 * DAY).plus, false);
+    assert.equal(entitlement(acct, NOW + 4 * DAY).ok, true);
   });
   test('failed payment gets a 3-day grace period', () => {
     const acct = { trialEndsAt: 0, subscription: { status: 'past_due', nextPaymentAt: NOW } };
-    assert.equal(entitlement(acct, NOW + 2 * DAY).ok, true);
-    assert.equal(entitlement(acct, NOW + 4 * DAY).ok, false);
+    assert.equal(entitlement(acct, NOW + 2 * DAY).plus, true);
+    assert.equal(entitlement(acct, NOW + 4 * DAY).plus, false);
   });
   test('no account record yet: not allowed by itself (the app fails open separately)', () => {
     assert.equal(entitlement(null, NOW).ok, false);

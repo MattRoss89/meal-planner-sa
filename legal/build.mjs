@@ -55,6 +55,7 @@ const privacy = page('Privacy policy', `
 <tr><th>Training details (optional)</th><td>If you turn on training: weight, height, age, sex, goal and weekly sessions. Used only to calculate your food targets.</td></tr>
 <tr><th>Cycle dates (optional)</th><td>If you turn on cycle-aware planning, the date your last period started and your usual cycle and period length. <b>These stay on your own device</b>, in the app or your browser's storage. They are never sent to us or to our providers, and they're deleted when you clear them in the app or remove the app.</td></tr>
 <tr><th>Subscription</th><td>Your trial start date, subscription status, next billing date and the Paystack customer and subscription references. We never see or store your card number.</td></tr>
+<tr><th>Price reports (optional)</th><td>If you turn on "Help improve Tafel's prices", each price you type in is sent with the item, the store and the date. These reports don't include your name, email or account identifier, and are used only to check and improve price estimates.</td></tr>
 <tr><th>Technical</th><td>Basic logs kept by our hosting provider (such as IP address and browser type) to run and secure the service.</td></tr></table>
 <p>Providing this information is voluntary. Without an account you can't save plans or subscribe; without training or cycle details those features stay off. Cycle information is health information, which POPIA treats as special personal information; by keeping it only on your device, we never collect or process it.</p>
 <h2>Why we use it</h2>
@@ -87,10 +88,11 @@ const terms = page('Terms of use', `
 <ul><li>Prices are estimates based on regular shelf prices, refreshed monthly, and on a price index for comparing stores. Actual prices vary by store, region, specials and date.</li>
 <li>Nutrition and training targets are general estimates. They are not medical or dietetic advice. Check with a qualified professional if you have a medical condition, allergy or specific dietary need, and always check food labels.</li>
 <li>Tafel is not affiliated with or endorsed by Checkers, Shoprite, Pick n Pay, Spar or Woolworths. Store names are used only to describe where prices apply.</li></ul>
-<h2>Free trial and subscription</h2>
-<ul><li>Your first 30 days from your first sign-in are free. No card is needed for the trial.</li>
-<li>After the trial, Tafel costs <b>R20 per month</b>, billed monthly in advance through Paystack until you cancel.</li>
-<li>You can cancel at any time under Settings → Account → Manage subscription. Cancelling stops future payments, and you keep access until the end of the month you've paid for.</li>
+<h2>Free plan, Tafel Plus and the free trial</h2>
+<ul><li>Planning your week, the shopping list, swaps, favourites, sharing and the Cook tab are free.</li>
+<li>Tafel Plus adds specials-based planning, the payday shop, training targets and cycle-aware planning. Your first 30 days from your first sign-in include Tafel Plus for free. No card is needed for the trial.</li>
+<li>After the trial, Tafel Plus costs <b>R20 per month</b>, billed monthly in advance through Paystack until you cancel. If you don't subscribe, you keep the free plan.</li>
+<li>You can cancel at any time under Settings → Account → Manage subscription. Cancelling stops future payments, and you keep Tafel Plus until the end of the month you've paid for, then move to the free plan.</li>
 <li>We'll give you at least 30 days' notice in the app and by email before any price change.</li>
 <li>Nothing in these terms limits your rights under the Consumer Protection Act or the Electronic Communications and Transactions Act, including the cooling-off right where it applies.</li></ul>
 <h2>Your account</h2>

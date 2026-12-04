@@ -7,3 +7,19 @@ Weekly meal planner for South Africa: budget-aware meal plans, dietary filters, 
 - `web/`: single-page preview build (`node web/build.mjs`).
 - `prices.json`: public price feed, refreshed monthly. Point `PRICE_FEED_URL` in `app/src/config.js` at
   `https://cdn.jsdelivr.net/gh/MattRoss89/meal-planner-sa@main/prices.json` (already set)
+
+## Free plan and Tafel Plus
+- Free for everyone signed in: the weekly plan, costed shopping list, swaps, favourites, leftovers, sharing, the Cook tab and the use-it-up suggestions.
+- Tafel Plus (R20/month, first 30 days free): plans around this week's specials, the payday shop (one monthly bulk list plus weekly fresh top-ups), training targets and cycle-aware planning. The rules are in `shared/billing.js` (`entitlement().plus`).
+
+## Price feed fields
+`prices.json` (and the preview's `prices/current`) hold:
+- `items`, `storeIndex`, `updatedAt`, `source`: refreshed monthly (1st, 05:17 SAST) by a scheduled task.
+- `specials`: `{ id: [{ store, price, until, label? }] }`, prices for the feed's pack size. `specialsChecked`: `{ store: true|false }`, which stores the check could cover. Both refreshed weekly (Mondays, 05:41 SAST) by a separate scheduled task that gives every store the same effort.
+- Specials only lower the household's own store total. The store comparison always uses regular prices, so a store whose specials are easier to look up never looks cheaper because of it.
+
+## Sharing, reminders, analytics
+- "Share this week" sends a WhatsApp message with a link like `https://meal-planner-sa.web.app/#w=<code>`; the web app offers to adopt that week, sized for the receiver's household and diet.
+- The weekly reminder is a repeating Sunday 16:00 calendar event (Google Calendar link, or an .ics file on the web). No push-notification package is needed.
+- Analytics: set `POSTHOG_KEY` in `app/src/config.js` to switch on anonymous events (`app_opened`, `plan_generated`, `list_copied`, `plan_shared`, `shared_plan_adopted`, `plus_viewed`, `subscribe_clicked`, ...). Add a line to the privacy policy first.
+- Price reports: people who opt in send the prices they type, anonymously, to the Firestore `priceReports` collection (create-only rules in `app/firestore.rules`; deploy them with `npm run deploy:web` in `app/`).

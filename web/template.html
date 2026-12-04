@@ -231,6 +231,15 @@ select option:checked{background:var(--sage);color:var(--sage-ink)}
 .sheet textarea{width:100%;min-height:300px;border:1px solid var(--hair);background:transparent;padding:14px;font:13px/1.6 var(--font);color:var(--ink)}
 @media (max-width:600px){.sheet-bg{align-items:flex-end}.sheet{height:auto;max-height:88vh;border-left:0;border-top:1px solid var(--rule);animation-name:up}}
 .toast{position:fixed;left:50%;bottom:calc(52px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:50;background:var(--ink);color:var(--paper);padding:11px 18px;font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;animation:tin .2s ease}
+.spec{display:block;color:var(--oil);font-size:12.5px}
+.banner{max-width:880px;margin:16px auto 0;padding:16px 20px;background:var(--sage);color:var(--sage-ink)}
+.banner .actions{margin-top:10px}
+.seg{display:flex;gap:24px;border-bottom:1px solid var(--hair);margin:0 0 6px}
+.seg button{padding:10px 0;color:var(--soft)}.seg button[aria-pressed="true"]{color:var(--ink);border-bottom:2px solid var(--ink)}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}.trio div{border-top:1px solid var(--rule);padding-top:8px}.trio .v{font-family:var(--serif);font-size:24px}
+.share-msg{white-space:pre-wrap;border:1px solid var(--hair);padding:14px;margin:10px 0}
+.pd{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--hair)}
+.useup{border-top:1px solid var(--hair);padding:10px 0}.useup .link{margin-right:14px}
 @keyframes fade{from{opacity:0}}@keyframes slide{from{transform:translateX(40px);opacity:0}}@keyframes up{from{transform:translateY(30px);opacity:0}}@keyframes tin{from{opacity:0;transform:translate(-50%,6px)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -238,6 +247,7 @@ select option:checked{background:var(--sage);color:var(--sage-ink)}
 <body>
 <header class="bar"><div class="bar-in"><span class="l cap soft" id="weekof"></span><span class="wordmark" aria-label="Tafel">TAFEL</span><span class="r cap" id="cart"></span></div></header>
 <nav class="tabs" aria-label="Sections"><div class="tabs-in cap" id="nav"></div></nav>
+<div id="incoming"></div>
 <main id="app"></main>
 <div class="notice" id="notice"></div>
 <script>
@@ -255,6 +265,9 @@ let cycle={...DEFAULT_CYCLE};try{const c=JSON.parse(localStorage.getItem(CY_KEY)
 function saveCycle(){try{localStorage.setItem(CY_KEY,JSON.stringify(cycle))}catch(e){}}
 const cyc=()=>cycleWeek(cycle,weekStart());
 const LS_KEY='mealplanner-sa-v1';
+const APP_URL='https://meal-planner-sa.web.app';
+const shortDate=iso=>new Date(iso).toLocaleDateString('en-ZA',{day:'numeric',month:'short'});
+let incoming=null;{const m=location.hash.match(/[#&]w=([0-9a-z_-]+)/);if(m){incoming=m[1];history.replaceState(null,'',location.pathname+location.search)}}
 
 function todayIdx(){return (new Date().getDay()+6)%7}
 function weekStart(){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-todayIdx());return d}
@@ -297,11 +310,12 @@ function summary(list){
   const s=state.settings,b=s.weeklyBudget,t=list.total,over=t>b;
   const cheapest=Object.entries(list.byStore).sort((a,c)=>a[1]-c[1])[0];
   const saving=list.byStore[s.store]-cheapest[1];
+  const plate=perPlate(list,state.plan,s);
   return `<div class="summary">
     <div><div class="cap soft">Groceries this week at ${shortStore(s.store)}</div><div class="total">${money(t)}<small>of ${money(b)}</small></div></div>
-    <div class="state ${over?'over':''}">${over?money(t-b)+' over budget':money(b-t)+' to spare'}</div>
+    <div class="state ${over?'over':''}">${over?money(t-b)+' over budget':money(b-t)+' to spare'}${plate?`<br><span class="soft">About ${money(plate)} a plate</span>`:''}</div>
     <div class="line ${over?'over':''}" role="meter" aria-label="Spend against budget" aria-valuemin="0" aria-valuemax="${b}" aria-valuenow="${Math.round(t)}"><i style="width:${Math.min(100,t/b*100)}%"></i></div>
-    <div class="note soft">${saving>5?`We estimate the same list costs about ${money(saving)} less at ${shortStore(cheapest[0])}.`:`${shortStore(s.store)} is the most affordable store for this list.`}</div>
+    <div class="note soft">${list.specials?`<span style="color:var(--oil)">Includes ${plural(list.specials,'special')} at ${shortStore(s.store)}, saving about ${money(list.specialSaving)}.</span> `:''}${saving>5?`We estimate the same list costs about ${money(saving)} less at ${shortStore(cheapest[0])}.`:`${shortStore(s.store)} is the most affordable store for this list.`}${priceFeed&&priceFeed.updatedAt?` Prices checked ${shortDate(priceFeed.updatedAt)}.`:''}</div>
   </div>`;
 }
 
@@ -327,22 +341,33 @@ function renderPlan(){
   for(const m of slots){
     const r=d[m]&&recipeById(d[m]),key=di+':'+m,lk=!!state.locked[key];
     if(!r){body+=`<div class="meal"><span class="meal-when cap">${m}</span><span class="soft">No recipe fits your requirements</span><span></span></div>`;continue}
-    const rn=recipeNutrition(r),p=d.portion||1;
+    const rn=recipeNutrition(r),p=d.portion||1,lo=m==='lunch'&&d.leftover;
     body+=`<div class="meal"><span class="meal-when cap">${m}</span>
-      <button class="meal-main" data-recipe="${r.id}"><span class="thumb" aria-hidden="true">${plateSVG(r,PLATE_THEME,64)}</span><span class="meal-name">${esc(r.name)}</span><span class="meal-meta">${r.mins} min &nbsp;•&nbsp; ${Math.round(rn.protein*p)} g protein${p!==1?` &nbsp;•&nbsp; <span class="portion">Your portion ×${p}</span>`:''}</span></button>
+      <button class="meal-main" data-recipe="${r.id}"><span class="thumb" aria-hidden="true">${plateSVG(r,PLATE_THEME,64)}</span><span class="meal-name">${lo?'Leftovers: ':''}${esc(r.name)}</span><span class="meal-meta">${lo?`From ${DAYS[di-1]}'s dinner, so nothing to cook. Make a double batch the night before.`:`${r.mins} min &nbsp;•&nbsp; ${Math.round(rn.protein*p)} g protein${p!==1?` &nbsp;•&nbsp; <span class="portion">Your portion ×${p}</span>`:''}`}</span></button>
       <span class="meal-act"><button class="fav" data-fav="${r.id}" aria-pressed="${isFavourite(s,r.id)}" aria-label="${isFavourite(s,r.id)?'Remove':'Add'} ${esc(r.name)} ${isFavourite(s,r.id)?'from':'to'} favourites">${HEART}</button><button class="link" data-lock="${key}" aria-pressed="${lk}" aria-label="${lk?'Release':'Keep'} ${esc(r.name)} when re-planning">${lk?'Kept':'Keep'}</button><button class="link" data-swap="${key}" aria-label="Swap ${m}">Swap</button></span></div>`;
   }
   if(d.snacks&&d.snacks.length)body+=`<div class="snacks"><span class="meal-when cap" style="color:var(--oil)">Snacks</span><span>${d.snacks.map(x=>esc(recipeById(x).name)).join(' &nbsp;•&nbsp; ')}</span></div>`;
-  body+=`</div><div class="actions"><button class="btn" data-act="gen">Plan a new week</button>${Object.keys(state.locked).length?`<button class="link soft" data-act="genall">Release ${plural(Object.keys(state.locked).length,'kept meal')}</button>`:''}</div>`;
+  body+=`</div><div class="actions"><button class="btn" data-act="gen">Plan a new week</button><button class="link" data-act="share">Share this week</button>${Object.keys(state.locked).length?`<button class="link soft" data-act="genall">Release ${plural(Object.keys(state.locked).length,'kept meal')}</button>`:''}</div>`;
+  if(!s.leftovers&&s.meals.lunch&&s.meals.dinner)body+=`<p class="para">Less cooking: <button class="link" data-act="leftovers">turn some lunches into last night's leftovers</button></p>`;
   if(!tg)body+=`<p class="para">${n.protein} g protein and ${n.kcal.toLocaleString('en-ZA')} kcal per person today. Add your training to plan portions around it.</p>`;
   return h+sec('This week',`<span class="cap soft">${householdLabel(s)}</span>`,body);
 }
 
+function renderPayday(){
+  const s=state.settings,p=buildPaydayList(state.plan,s,priceFeed,state.overrides,4);
+  const rows=items=>{let aisle='',h='';for(const i of items){if(i.aisle!==aisle){aisle=i.aisle;h+=`<div class="aisle">${esc(aisle)}</div>`}h+=`<div class="pd"><span>${i.packs>1?i.packs+' × ':''}${esc(i.name)}</span><span>${money2(i.cost)}</span></div>`}return h};
+  return `<p class="para" style="margin-top:0">Buy the long-life food once, on payday, then top up fresh food each week. Based on repeating this week's meals for four weeks.</p>
+    <div class="trio"><div><div class="v">${money(p.bulkTotal)}</div><div class="soft">payday shop, once</div></div><div><div class="v">${money(p.freshWeek)}</div><div class="soft">fresh top-up, each week</div></div><div><div class="v">${money(p.monthTotal)}</div><div class="soft">for the month</div></div></div>
+    ${p.saving>=5?`<p class="para" style="color:var(--oil)">Each weekly list counts whole packs of maize meal, rice, tins and the like. Bought once for the month, those packs get used up, so the month comes to about ${money(p.saving)} less than four weekly lists.</p>`:''}
+    <div class="actions"><button class="btn" data-act="copypayday">Copy payday list</button></div>`+sec('Payday shop','',rows(p.bulk))+sec('Each week','',rows(p.fresh));
+}
 function renderList(){
   const list=currentList(),s=state.settings;
+  const seg=`<div class="seg" role="group" aria-label="List view"><button class="cap" data-act="listweek" aria-pressed="${state.listView!=='payday'}">This week</button><button class="cap" data-act="listpayday" aria-pressed="${state.listView==='payday'}">Payday shop</button></div>`;
+  if(state.listView==='payday')return sec('Groceries','',seg+renderPayday());
   const main=list.items.filter(i=>!i.have&&(s.includeStaples||!i.staple)),staples=list.items.filter(i=>i.staple&&!s.includeStaples&&!i.have),owned=list.items.filter(i=>i.have);
   const left=main.filter(i=>!state.checked[i.id]).length;
-  let h=summary(list);
+  let h=summary(list)+`<section class="sec">${seg}</section>`;
   let stores=`<div class="stores" role="group" aria-label="Store">`+Object.keys(STORES).map(k=>`<button class="store" data-store="${k}" aria-pressed="${s.store===k}"><span class="cap">${shortStore(k)}</span><span class="v">${money(list.byStore[k])}</span></button>`).join('')+`</div>`;
   h+=sec('Where to shop','',stores);
   let lab=`<div class="label"><div class="label-head"><span class="wm">TAFEL</span><span class="cap">Shopping list</span></div>
@@ -351,15 +376,17 @@ function renderList(){
   for(const i of main){
     if(i.aisle!==aisle){aisle=i.aisle;lab+=`<div class="aisle">${esc(aisle)}</div>`}
     const done=!!state.checked[i.id];
-    lab+=`<div class="item ${done?'done':''}"><input type="checkbox" id="c-${i.id}" data-check="${i.id}" ${done?'checked':''}><label for="c-${i.id}"><span class="nm">${i.packs>1?i.packs+' × ':''}${esc(i.name)}</span><span class="dt"><span>uses ${i.unit==='ea'?Math.ceil(i.qty-0.05):formatQty(i)}</span><a class="link" href="${esc(storeSearchUrl(s.store,i))}" target="_blank" rel="noopener" aria-label="Find ${esc(i.name)} at ${shortStore(s.store)}">Find at ${shortStore(s.store)}</a></span></label><span>${money2(i.cost)}</span></div>`;
+    lab+=`<div class="item ${done?'done':''}"><input type="checkbox" id="c-${i.id}" data-check="${i.id}" ${done?'checked':''}><label for="c-${i.id}"><span class="nm">${i.packs>1?i.packs+' × ':''}${esc(i.name)}</span>${i.special?`<span class="spec">Special${i.special.label?` (${esc(i.special.label)})`:''}, usually ${money2(i.special.was)}${i.special.until?`, until ${shortDate(i.special.until)}`:''}</span>`:''}<span class="dt"><span>uses ${i.unit==='ea'?Math.ceil(i.qty-0.05):formatQty(i)}</span><a class="link" href="${esc(storeSearchUrl(s.store,i))}" target="_blank" rel="noopener" aria-label="Find ${esc(i.name)} at ${shortStore(s.store)}">Find at ${shortStore(s.store)}</a></span></label><span>${money2(i.cost)}</span></div>`;
   }
   lab+=`<div class="label-total"><span>Estimated total</span><span>${money2(list.total)}</span></div>`;
   if(staples.length)lab+=`<div class="label-foot">Check your cupboard for ${staples.map(i=>esc(i.name.replace(/ \(.*\)/,'').toLowerCase())).join(', ')}.</div>`;
   if(owned.length)lab+=`<div class="label-foot">Already in your kitchen, so not counted: ${owned.map(i=>esc(i.name.replace(/ \(.*\)/,'').toLowerCase())).join(', ')}.</div>`;
   lab+=`</div><div class="actions"><button class="btn" data-act="copy">Copy list</button><button class="link" data-act="showtext">View as text</button>${Object.keys(state.checked).length?`<button class="link soft" data-act="uncheck">Untick all</button>`:''}</div>`;
   h+=sec('The list','',lab);
+  const spare=useItUp(list,state.plan,s);
+  if(spare.length)h+=sec('Use it up','',`<p class="para" style="margin-top:0">Fresh food this week's meals won't finish. Swap one of these in and it won't go to waste.</p>`+spare.slice(0,4).map(x=>`<div class="useup"><div><strong style="font-weight:500">${esc(x.name)}</strong>: ${esc(x.left)} left over (about ${money(x.value)})</div><div>${x.recipes.length?x.recipes.map(r=>`<button class="link" data-place="${r.id}">${esc(r.name)}</button>`).join(''):'<span class="soft">Freeze it, or add it to next week\'s plan.</span>'}</div></div>`).join(''));
   const max=Math.max(...Object.values(list.byStore));
-  h+=sec('Compared','',`<div class="cmp">`+Object.entries(list.byStore).sort((a,c)=>a[1]-c[1]).map(([k,v])=>`<div class="cmp-row ${k===s.store?'cur':''}"><span>${shortStore(k)}</span><span class="track"><i style="width:${v/max*100}%"></i></span><span class="v">${money(v)}</span></div>`).join('')+`</div><p class="para">${priceFeed&&priceFeed.updatedAt?'Prices last refreshed '+new Date(priceFeed.updatedAt).toLocaleDateString('en-ZA',{day:'numeric',month:'long'})+'. ':'Prices are estimates until the first monthly refresh. '}Other stores are estimated with an index from PriceCheck's March 2025 basket comparison, so specials and regional prices will differ. Tafel isn't affiliated with any retailer. Sixty60, PnP asap! and Woolworths Dash don't let other apps sign in, so each item links to the store's own search.</p>`);
+  h+=sec('Compared','',`<div class="cmp">`+Object.entries(list.byStore).sort((a,c)=>a[1]-c[1]).map(([k,v])=>`<div class="cmp-row ${k===s.store?'cur':''}"><span>${shortStore(k)}</span><span class="track"><i style="width:${v/max*100}%"></i></span><span class="v">${money(v)}</span></div>`).join('')+`</div><p class="para">${priceFeed&&priceFeed.updatedAt?'Prices last refreshed '+new Date(priceFeed.updatedAt).toLocaleDateString('en-ZA',{day:'numeric',month:'long'})+'. ':'Prices are estimates until the first monthly refresh. '}${esc(PRICE_NOTE)} ${esc(specialsNote(priceFeed))} Tafel isn't affiliated with any retailer. Sixty60, PnP asap! and Woolworths Dash don't let other apps sign in, so each item links to the store's own search.</p>`);
   return h;
 }
 
@@ -373,7 +400,9 @@ function renderSettings(){
     <div class="field"><label for="f-store">Where you shop</label><select id="f-store" data-set="store">${Object.keys(STORES).map(k=>`<option value="${k}" ${s.store===k?'selected':''}>${esc(STORES[k].name)}</option>`).join('')}</select></div></div>
     <div class="field" style="margin-top:26px"><span class="lbl">Children</span><div class="kids">${Object.entries(KID_GROUPS).map(([g,v])=>`<div class="kid"><span>${v.label}<small>${Math.round(v.factor*100)}% of an adult portion</small></span><div class="stepper" role="group" aria-label="Children ${v.label}"><button data-kid="${g}" data-n="-1" aria-label="Fewer children ${v.label}">−</button><output>${s.kids[g]||0}</output><button data-kid="${g}" data-n="1" aria-label="More children ${v.label}">+</button></div></div>`).join('')}</div><p class="para" style="margin-top:8px">With children at the table, Tafel leans towards mild, familiar meals.</p></div>
     <div class="field" style="margin-top:26px"><span class="lbl">Meals to plan</span><div class="opts">${['breakfast','lunch','dinner'].map(m=>`<button class="opt" data-meal="${m}" aria-pressed="${s.meals[m]}">${cap1(m)}</button>`).join('')}</div></div>
-    <div class="toggle" style="margin-top:14px"><label for="f-staples">Count pantry staples in the total<small>Oil, spices, flour, stock cubes and sauces</small></label><input class="sw" type="checkbox" id="f-staples" data-set="includeStaples" ${s.includeStaples?'checked':''}></div>`);
+    <div class="toggle" style="margin-top:14px"><label for="f-staples">Count pantry staples in the total<small>Oil, spices, flour, stock cubes and sauces</small></label><input class="sw" type="checkbox" id="f-staples" data-set="includeStaples" ${s.includeStaples?'checked':''}></div>
+    <div class="toggle"><label for="f-left">Cook once, eat twice<small>Some lunches become the night before's dinner, made as a double batch. Less cooking, less waste.</small></label><input class="sw" type="checkbox" id="f-left" data-set="leftovers" ${s.leftovers?'checked':''}></div>`);
+  h+=sec('Weekly reminder','',`<p class="para" style="margin-top:0">A Sunday-afternoon nudge to plan the week ahead, added to your own calendar.</p><div class="actions"><a class="link" href="${esc(reminderCalendarUrl(APP_URL))}" target="_blank" rel="noopener">Add to Google Calendar</a><button class="link" data-act="ics">Download for Apple or Outlook</button></div>`);
   h+=sec('Dietary requirements','',`<div class="field"><span class="lbl">Avoid</span>${opts('diets',DIETS,s.diets)}</div><div class="field" style="margin-top:22px"><span class="lbl">Lean towards</span>${opts('prefs',PREFERENCES,s.prefs)}</div>
     <p class="para">For halal, buy halal-certified meat. Boerewors counts as containing pork; stock cubes, oats and soy sauce count as containing gluten.</p>`);
   h+=sec('Favourites','',`<p class="para" style="margin-top:0;margin-bottom:14px">Tap the heart on any meal or recipe. Favourites come up more often when you plan a new week, and they're listed first when you swap a meal.</p>`+(s.favourites.length?`<div class="favs">${s.favourites.map(id=>{const r=recipeById(id);return `<div class="favr">${plateSVG(r,PLATE_THEME,44)}<span>${esc(r.name)}</span><button class="link soft" data-fav="${id}" aria-pressed="true" aria-label="Remove ${esc(r.name)} from favourites">Remove</button></div>`}).join('')}</div>`:`<p class="soft">No favourites yet.</p>`));
@@ -452,7 +481,7 @@ function renderSheet(){
     const [d,slot]=sheet.key.split(':');const cur=currentList().total;
     const cw=cyc();const alts=alternatives(state.plan,+d,slot,state.settings,priceFeed,state.overrides,cw);
     kicker='Swap';
-    inner=`<h2 id="sh-t">${DAYS[d]} ${slot}</h2><p class="sub">Ordered by what each does to this week's total.</p>`+alts.map(a=>{const dl=Math.round(a.total-cur);return `<button class="alt" data-pick="${a.recipe.id}"><span><span class="an">${a.favourite?'♥ ':''}${esc(a.recipe.name)}</span><small>${a.recipe.mins} min &nbsp;•&nbsp; ${a.nutrition.protein} g protein &nbsp;•&nbsp; ${a.nutrition.kcal} kcal${cw&&['period','recovery'].includes(cw[+d].phase)?` &nbsp;•&nbsp; ${a.nutrition.iron} mg iron`:''}</small></span><span class="delta ${dl>0?'up':dl<0?'down':''}">${dl===0?'Same cost':(dl>0?'+':'−')+money(Math.abs(dl))}</span></button>`}).join('');
+    inner=`<h2 id="sh-t">${DAYS[d]} ${slot}</h2><p class="sub">Ordered by what each does to this week's total.</p>`+alts.map(a=>{const dl=Math.round(a.total-cur);return `<button class="alt" data-pick="${a.leftover?LEFTOVER:a.recipe.id}"><span><span class="an">${a.leftover?'Leftovers: ':a.favourite?'♥ ':''}${esc(a.recipe.name)}</span><small>${a.recipe.mins} min &nbsp;•&nbsp; ${a.nutrition.protein} g protein &nbsp;•&nbsp; ${a.nutrition.kcal} kcal${cw&&['period','recovery'].includes(cw[+d].phase)?` &nbsp;•&nbsp; ${a.nutrition.iron} mg iron`:''}</small></span><span class="delta ${dl>0?'up':dl<0?'down':''}">${dl===0?'Same cost':(dl>0?'+':'−')+money(Math.abs(dl))}</span></button>`}).join('');
   }else if(sheet.type==='cooknow'){
     const r=recipeById(sheet.id),n=recipeNutrition(r),s=state.settings,hh=eaters(s),have=new Set(s.pantry);
     const res=cookFromPantry(s.pantry,s,priceFeed,state.overrides),e=[...res.ready,...res.almost,...res.close].find(x=>x.recipe.id===r.id);
@@ -470,6 +499,10 @@ function renderSheet(){
     const r=recipeById(sheet.id),n=recipeNutrition(r),hh=eaters(state.settings);
     kicker='Recipe';
     inner=`<div class="dish">${plateSVG(r,PLATE_THEME,240)}</div><h2 id="sh-t">${esc(r.name)}</h2><p class="sub">${r.mins} minutes &nbsp;•&nbsp; ${n.protein} g protein &nbsp;•&nbsp; ${n.kcal} kcal per person</p><button class="fav-btn link" data-fav="${r.id}" aria-pressed="${isFavourite(state.settings,r.id)}">${HEART}<span>${isFavourite(state.settings,r.id)?'In your favourites':'Add to favourites'}</span></button><h3>Ingredients for ${householdLabel(state.settings)}</h3><ul class="ing">`+Object.entries(r.ing).map(([id,q])=>{const ing=INGREDIENTS[id];return `<li>${esc(ing.name.replace(/ \(.*\)/,''))}<span>${formatQty({qty:q*hh/4,unit:ing.unit})}</span></li>`}).join('')+`</ul><h3>Method</h3><ol class="steps">`+r.steps.map(x=>`<li><span>${esc(x)}</span></li>`).join('')+`</ol>`;
+  }else if(sheet.type==='share'){
+    const msg=shareText(currentList(),state.plan,state.settings,APP_URL+'/#w='+encodePlan(state.plan));
+    kicker='Share';
+    inner=`<h2 id="sh-t">Share this week</h2><p class="sub">The link opens your week in Tafel, sized for their household and diet.</p><div class="share-msg">${esc(msg)}</div><div class="actions"><a class="btn" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Send on WhatsApp</a><button class="link" data-act="copyshare">Copy</button></div>`;
   }else if(sheet.type==='text'){
     kicker='Groceries';
     inner=`<h2 id="sh-t">Shopping list</h2><p class="sub">Select all, then paste into WhatsApp or Notes.</p><textarea readonly aria-labelledby="sh-t">${esc(listAsText(currentList(),state.settings))}</textarea>`;
@@ -485,6 +518,7 @@ function render(){
   document.getElementById('nav').innerHTML=TABS.map(([id,l])=>`<button class="tab" data-tab="${id}" ${state.tab===id?'aria-current="page"':''}>${l}</button>`).join('');
   const v={plan:renderPlan,cook:renderCook,list:renderList,fitness:renderFitness,settings:renderSettings}[state.tab]();
   document.getElementById('app').innerHTML=v;
+  document.getElementById('incoming').innerHTML=incoming?`<div class="banner" role="region" aria-label="Shared week">Someone shared their week of meals with you. Use it as your plan? It's sized for your household and diet, and replaces this week's plan.<div class="actions"><button class="btn" data-act="adopt">Use this week</button><button class="link" data-act="noadopt">No thanks</button></div></div>`:'';
   if(state.tab==='cook')filterPantry();
   const ws=weekStart(),we=dayDate(6);
   document.getElementById('weekof').textContent=`${ws.getDate()}–${we.getDate()} ${we.toLocaleDateString('en-ZA',{month:'short'})}`;
@@ -507,7 +541,7 @@ document.addEventListener('click',async e=>{
   if(t.dataset.goal){s.fitness.goal=t.dataset.goal;save();render();return}
   if(t.dataset.fav){const id=t.dataset.fav,was=isFavourite(s,id);s.favourites=toggleFavourite(s,id);save();render();toast(was?'Removed from favourites':'Added to favourites. It will come up more often');return}
   if(t.dataset.kid){const g=t.dataset.kid;s.kids[g]=Math.min(8,Math.max(0,(s.kids[g]||0)+ +t.dataset.n));save();render();return}
-  if(t.dataset.lock){const k=t.dataset.lock;if(state.locked[k])delete state.locked[k];else{const [d,m]=k.split(':');state.locked[k]=state.plan.days[+d][m]}save();render();return}
+  if(t.dataset.lock){const k=t.dataset.lock;if(state.locked[k])delete state.locked[k];else{const [d,m]=k.split(':');state.locked[k]=m==='lunch'&&state.plan.days[+d].leftover?LEFTOVER:state.plan.days[+d][m]}save();render();return}
   if(t.dataset.pan){const id=t.dataset.pan,i=s.pantry.indexOf(id);if(i>=0)s.pantry.splice(i,1);else s.pantry.push(id);save();render();document.querySelector(`[data-pan="${id}"]`)?.focus();return}
   if(t.dataset.cook){openSheet({type:'cooknow',id:t.dataset.cook});return}
   if(t.dataset.mins!==undefined){state.cookMins=+t.dataset.mins;render();return}
@@ -526,6 +560,14 @@ document.addEventListener('click',async e=>{
   if(a==='panclear'){s.pantry=[];save();render()}
   if(a==='cyclear'){cycle={...DEFAULT_CYCLE};saveCycle();regenerate(true,true);toast('Cycle data cleared')}
   if(a==='showtext')openSheet({type:'text'});
+  if(a==='share')openSheet({type:'share'});
+  if(a==='copyshare'){try{await navigator.clipboard.writeText(shareText(currentList(),state.plan,s,APP_URL+'/#w='+encodePlan(state.plan)));toast('Copied')}catch(err){}}
+  if(a==='leftovers'){s.leftovers=true;save()}
+  if(a==='listweek'||a==='listpayday'){state.listView=a==='listpayday'?'payday':'week';render()}
+  if(a==='copypayday'){try{await navigator.clipboard.writeText(paydayAsText(buildPaydayList(state.plan,s,priceFeed,state.overrides,4),s));toast('Payday list copied')}catch(err){}}
+  if(a==='ics'){const b=new Blob([reminderICS(APP_URL)],{type:'text/calendar'});const l=document.createElement('a');l.href=URL.createObjectURL(b);l.download='tafel-weekly-reminder.ics';document.body.appendChild(l);l.click();l.remove()}
+  if(a==='adopt'){const lo=incoming.includes('----');if(lo)s.leftovers=true;const p=decodePlan(incoming,s,cyc());incoming=null;if(p){state.plan=p;state.locked={};state.checked={};state.tab='plan';inputsBefore=planInputsKey(s,state.overrides);save();toast('Shared week added')}else toast("That shared week didn't open");render()}
+  if(a==='noadopt'){incoming=null;render()}
   if(a==='copy'){try{await navigator.clipboard.writeText(listAsText(currentList(),s));toast('List copied')}catch(err){openSheet({type:'text'})}}
 });
 document.addEventListener('change',e=>{

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   View, ScrollView, TouchableOpacity, Modal, Linking, Platform, Switch, useColorScheme,
-  ActivityIndicator, useWindowDimensions, TextInput,
+  ActivityIndicator, useWindowDimensions, TextInput, Share,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -17,12 +17,16 @@ import {
   mergeSettings, fitnessTargets, priceOf, buildList, formatQty, listAsText,
   recipeById, recipeNutrition, dayNutrition, generatePlan, alternatives, applySwap, storeSearchUrl,
   pantryChoices, cookFromPantry, placeRecipe, COOK_TIMES, canLeaveOut, standInQty,
+  PRICE_NOTE, perPlate, activeSpecials, useItUp, buildPaydayList, paydayAsText, LEFTOVER,
+  encodePlan, decodePlan, shareText, reminderCalendarUrl, reminderICS, specialsNote,
 } from './src/core';
 import {
   firebaseReady, watchUser, signInWithGoogleWeb, signInWithGoogleIdToken, signOut,
   loadState, saveState, loadPriceFeed,
-  startTrial, createCheckout, manageSubscription, watchAccount, entitlement, TRIAL_DAYS, PRICE, APP_URL,
+  startTrial, createCheckout, manageSubscription, watchAccount, entitlement, TRIAL_DAYS, PRICE, PLUS_FEATURES, APP_URL,
+  reportPrice,
 } from './src/backend';
+import { track } from './src/analytics';
 import { GOOGLE_CLIENT_IDS } from './src/config';
 import Plate from './src/Plate';
 import {
@@ -42,6 +46,16 @@ const cap = s => s[0].toUpperCase() + s.slice(1);
 const openLegal = page => Linking.openURL(`${APP_URL}/${page}.html`);
 const fmtDate = ms => new Date(ms).toLocaleDateString('en-ZA', { day: 'numeric', month: 'long' });
 async function openUrl(url) { if (Platform.OS === 'web') window.location.assign(url); else await WebBrowser.openBrowserAsync(url); }
+const shortDate = iso => new Date(iso).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' });
+const shareUrl = plan => `${APP_URL}/#w=${encodePlan(plan)}`;
+// Free users plan with regular prices, no training targets and no cycle phases; Plus adds them.
+const forPlan = (settings, plus) => plus ? settings : { ...settings, fitness: { ...settings.fitness, enabled: false } };
+function downloadICS() {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([reminderICS(APP_URL)], { type: 'text/calendar' }));
+  a.download = 'tafel-weekly-reminder.ics'; document.body.appendChild(a); a.click(); a.remove();
+}
+const feedFor = (feed, plus) => plus || !feed ? feed : { ...feed, specials: undefined };
 
 // ---------- login ----------
 function LoginScreen() {
@@ -62,17 +76,19 @@ function LoginScreen() {
     <T muted size={16} style={{ marginBottom: 16 }}>Plans that fit your budget and diet, a grocery list priced for Checkers, Pick n Pay, Woolworths, Shoprite and Spar, and portions sized to your training.</T>
     <Btn kind="primary" title="Continue with Google" onPress={go} style={{ opacity: Platform.OS === 'web' || request ? 1 : 0.5, paddingVertical: 14 }} />
     {err && <T size={13.5} color={t.bad}>{err}</T>}
-    <T muted size={13}>Your first {TRIAL_DAYS} days are free, with no card needed. After that Tafel is {PRICE} a month, and you can cancel any time.</T>
+    <T muted size={13}>Planning your week and your shopping list is free. Your first {TRIAL_DAYS} days also include Tafel Plus (specials, the payday shop and training), with no card needed. After that Plus is {PRICE} a month, and you can cancel any time.</T>
     <T muted size={13}>By continuing you agree to the <T muted size={13} style={{ textDecorationLine: 'underline' }} onPress={() => openLegal('terms')}>terms of use</T> and <T muted size={13} style={{ textDecorationLine: 'underline' }} onPress={() => openLegal('privacy')}>privacy policy</T>.</T>
   </View>;
 }
 
 // ---------- plan ----------
-function Summary({ list, settings }) {
+function Summary({ list, settings, plan, rawFeed, plus, onPlus }) {
   const t = useT();
   const b = settings.weeklyBudget, total = list.total, over = total > b;
   const cheapest = Object.entries(list.byStore).sort((a, c) => a[1] - c[1])[0];
   const saving = list.byStore[settings.store] - cheapest[1];
+  const plate = plan ? perPlate(list, plan, settings) : 0;
+  const onSpecial = !plus ? activeSpecials(settings.store, rawFeed).length : 0;
   return <View style={{ paddingTop: 24, gap: 12 }}>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 10 }}>
       <View>
@@ -81,13 +97,18 @@ function Summary({ list, settings }) {
           <H size={56} style={{ letterSpacing: -1 }}>{money(total)}</H><T muted font="semi">of {money(b)}</T>
         </View>
       </View>
-      <T color={over ? t.bad : t.ink}>{over ? money(total - b) + ' over budget' : money(b - total) + ' to spare'}</T>
+      <View style={{ alignItems: 'flex-end' }}>
+        <T color={over ? t.bad : t.ink}>{over ? money(total - b) + ' over budget' : money(b - total) + ' to spare'}</T>
+        {plate > 0 && <T muted size={13.5}>About {money(plate)} a plate</T>}
+      </View>
     </View>
     <Meter value={total} max={b} over={over} />
+    {list.specials > 0 && <T size={14} color={t.accent}>Includes {plural(list.specials, 'special')} at {shortStore(settings.store)}, saving about {money(list.specialSaving)}.</T>}
+    {onSpecial > 0 && <TouchableOpacity onPress={onPlus} accessibilityRole="button"><T size={14} color={t.accent} style={{ textDecorationLine: 'underline' }}>{plural(onSpecial, 'item')} on special at {shortStore(settings.store)} this week. Plan around them with Tafel Plus.</T></TouchableOpacity>}
     <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
       <T muted size={14} style={{ flex: 1 }}>{saving > 5
         ? `We estimate the same list costs about ${money(saving)} less at ${shortStore(cheapest[0])}.`
-        : `${shortStore(settings.store)} is the most affordable store for this list.`}</T>
+        : `${shortStore(settings.store)} is the most affordable store for this list.`}{rawFeed?.updatedAt ? ` Prices checked ${shortDate(rawFeed.updatedAt)}.` : ''}</T>
     </View>
   </View>;
 }
@@ -113,7 +134,7 @@ function WeekStrip({ day, setDay, plan, settings, targets, cyc }) {
   </View>;
 }
 
-function PlanScreen({ data, update, priceFeed, openSheet, regenerate, day, setDay, narrow, cyc, toast }) {
+function PlanScreen({ data, update, priceFeed, rawFeed, plus, openSheet, regenerate, day, setDay, narrow, cyc, toast }) {
   const t = useT();
   const s = data.settings;
   const list = buildList(data.plan, s, priceFeed, data.overrides);
@@ -123,7 +144,7 @@ function PlanScreen({ data, update, priceFeed, openSheet, regenerate, day, setDa
   const ph = cyc ? cyc[day].phase : 'mid';
   const locks = Object.keys(data.locked).length;
   return <View>
-    <Summary list={list} settings={s} />
+    <Summary list={list} settings={s} plan={data.plan} rawFeed={rawFeed} plus={plus} onPlus={() => openSheet({ type: 'plus' })} />
     <WeekStrip day={day} setDay={setDay} plan={data.plan} settings={s} targets={tg} cyc={cyc} />
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
       <H size={24}>{date.toLocaleDateString('en-ZA', { weekday: 'long' })} {date.getDate()} {date.toLocaleDateString('en-ZA', { month: 'long' })}</H>
@@ -151,6 +172,7 @@ function PlanScreen({ data, update, priceFeed, openSheet, regenerate, day, setDa
       {slots.map((m, idx) => {
         const r = d[m] && recipeById(d[m]); const key = day + ':' + m; const lk = !!data.locked[key];
         const rn = r && recipeNutrition(r), p = d.portion || 1;
+        const lo = m === 'lunch' && d.leftover;
         const when = <T muted size={11} style={[{ letterSpacing: 1.6, textTransform: 'uppercase' }, !narrow && { width: 96 }]}>{m}</T>;
         return <View key={m} style={{ paddingVertical: 18, borderBottomWidth: 1, borderColor: t.line, gap: 6 }}>
           {narrow && when}
@@ -158,13 +180,14 @@ function PlanScreen({ data, update, priceFeed, openSheet, regenerate, day, setDa
             {!narrow && when}
             {r && <TouchableOpacity onPress={() => openSheet({ type: 'recipe', id: r.id })} accessibilityLabel={`Open recipe: ${r.name}`}><Plate recipe={r} size={60} theme={t} /></TouchableOpacity>}
             <TouchableOpacity style={{ flex: 1, gap: 3 }} disabled={!r} onPress={() => openSheet({ type: 'recipe', id: r.id })}>
-              {r ? <H size={19}>{r.name}</H> : <T muted>No recipe fits your requirements</T>}
-              {r && <T muted size={13.5}>{r.mins} min  •  {Math.round(rn.protein * p)} g protein{p !== 1 ? <T size={13.5} color={t.train}>  •  Your portion ×{p}</T> : null}</T>}
+              {r ? <H size={19}>{lo ? 'Leftovers: ' : ''}{r.name}</H> : <T muted>No recipe fits your requirements</T>}
+              {r && (lo ? <T muted size={13.5}>From {DAYS[day - 1]}'s dinner, so nothing to cook. Make a double batch the night before.</T>
+                : <T muted size={13.5}>{r.mins} min  •  {Math.round(rn.protein * p)} g protein{p !== 1 ? <T size={13.5} color={t.train}>  •  Your portion ×{p}</T> : null}</T>)}
             </TouchableOpacity>
             {r && <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: isFavourite(s, r.id) }} accessibilityLabel={isFavourite(s, r.id) ? `Remove ${r.name} from favourites` : `Add ${r.name} to favourites`}
               onPress={() => { const fav = isFavourite(s, r.id); update(x => { x.settings.favourites = toggleFavourite(x.settings, r.id); }); toast(fav ? 'Removed from favourites' : 'Added to favourites. It will come up more often'); }}
               style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><Icon name="heart" size={18} color={isFavourite(s, r.id) ? t.cycle : t.muted} filled={isFavourite(s, r.id)} /></TouchableOpacity>}
-            {r && <TouchableOpacity accessibilityLabel={lk ? `Unlock ${r.name}` : `Keep ${r.name} when re-planning`} onPress={() => update(x => { if (lk) delete x.locked[key]; else x.locked[key] = d[m]; })}
+            {r && <TouchableOpacity accessibilityLabel={lk ? `Unlock ${r.name}` : `Keep ${r.name} when re-planning`} onPress={() => update(x => { if (lk) delete x.locked[key]; else x.locked[key] = lo ? LEFTOVER : d[m]; })}
               accessibilityRole="button" accessibilityState={{ selected: !!lk }} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
               <T size={13.5} color={lk ? t.train : t.ink} style={{ textDecorationLine: 'underline' }}>{lk ? 'Kept' : 'Keep'}</T></TouchableOpacity>}
             {r && <TouchableOpacity accessibilityLabel={`Swap ${m}`} accessibilityRole="button" onPress={() => openSheet({ type: 'swap', key })} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><T size={13.5} style={{ textDecorationLine: 'underline' }}>Swap</T></TouchableOpacity>}
@@ -178,25 +201,37 @@ function PlanScreen({ data, update, priceFeed, openSheet, regenerate, day, setDa
     </View>
     <View style={{ flexDirection: 'row', gap: 8, marginTop: 16, flexWrap: 'wrap' }}>
       <Btn kind="primary" icon="refresh" title="Plan a new week" onPress={() => regenerate(true)} />
+      <Btn title="Share this week" onPress={() => openSheet({ type: 'share' })} />
       {locks > 0 && <Btn kind="ghost" title={`Clear ${plural(locks, 'kept meal')}`} onPress={() => regenerate(false)} />}
     </View>
+    {!s.leftovers && s.meals.lunch && s.meals.dinner && <TouchableOpacity accessibilityRole="button" onPress={() => { update(x => { x.settings.leftovers = true; }); track('leftovers_on', { from: 'plan' }); }} style={{ marginTop: 14 }}>
+      <T muted size={13.5}>Less cooking: <T size={13.5} style={{ textDecorationLine: 'underline' }}>turn some lunches into last night's leftovers</T></T></TouchableOpacity>}
     {!tg && <T muted size={13} style={{ marginTop: 14 }}>{n.protein} g protein and {n.kcal.toLocaleString('en-ZA')} kcal per person today. Turn on Fitness to plan around your training.</T>}
   </View>;
 }
 
 // ---------- groceries ----------
-function ListScreen({ data, update, priceFeed, openSheet, toast }) {
+function ListScreen({ data, update, priceFeed, rawFeed, plus, openSheet, toast }) {
   const t = useT();
   const s = data.settings;
+  const [view, setView] = useState('week');
   const list = buildList(data.plan, s, priceFeed, data.overrides);
+  const spare = useItUp(list, data.plan, s);
   const main = list.items.filter(i => !i.have && (s.includeStaples || !i.staple)), staples = list.items.filter(i => i.staple && !s.includeStaples && !i.have);
   const owned = list.items.filter(i => i.have);
   const left = main.filter(i => !data.checked[i.id]).length;
   const max = Math.max(...Object.values(list.byStore));
   let aisle = '';
-  const copy = async () => { await Clipboard.setStringAsync(listAsText(list, s)); toast('List copied'); };
+  const copy = async () => { await Clipboard.setStringAsync(listAsText(list, s)); toast('List copied'); track('list_copied', { items: main.length }); };
   const P = { color: t.paperInk };
+  const Tabs = <View style={{ flexDirection: 'row', borderBottomWidth: 1, borderColor: t.line, marginBottom: 14 }}>
+    {[['week', 'This week'], ['payday', 'Payday shop']].map(([k, l]) => <TouchableOpacity key={k} onPress={() => { setView(k); if (k === 'payday') track('payday_opened', { plus }); }} accessibilityRole="tab" accessibilityState={{ selected: view === k }}
+      style={{ paddingVertical: 10, paddingHorizontal: 4, marginRight: 22, minHeight: 44, borderBottomWidth: view === k ? 2 : 0, borderColor: t.ink }}>
+      <T font={view === k ? 'semi' : 'body'} color={view === k ? t.ink : t.muted}>{l}</T></TouchableOpacity>)}
+  </View>;
+  if (view === 'payday') return <View>{Tabs}<PaydayView data={data} priceFeed={priceFeed} plus={plus} openSheet={openSheet} toast={toast} /></View>;
   return <View>
+    {Tabs}
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
       {Object.keys(STORES).map(k => {
         const on = s.store === k;
@@ -231,6 +266,7 @@ function ListScreen({ data, update, priceFeed, openSheet, toast }) {
                 {done && <Icon name="check" size={12} color={t.paper} />}</View>
               <View style={{ flex: 1 }}>
                 <T font="slip" size={13.5} style={[P, done && { textDecorationLine: 'line-through', color: '#8b8e8f' }]}>{i.packs > 1 ? i.packs + ' × ' : ''}{i.name}</T>
+                {i.special && <T font="slip" size={12} color="#1e6b4a">Special{i.special.label ? ` (${i.special.label})` : ''}, usually {money2(i.special.was)}{i.special.until ? `, until ${shortDate(i.special.until)}` : ''}</T>}
                 <View style={{ flexDirection: 'row', gap: 10 }}>
                   <T font="slip" size={12} color={t.paperMuted}>uses {i.unit === 'ea' ? Math.ceil(i.qty - 0.05) : formatQty(i)}</T>
                   <TouchableOpacity onPress={() => Linking.openURL(storeSearchUrl(s.store, i))} accessibilityLabel={`Find ${i.name} at ${shortStore(s.store)}`}>
@@ -254,6 +290,17 @@ function ListScreen({ data, update, priceFeed, openSheet, toast }) {
       <ZigZag color={t.paper} />
     </View>
 
+    {spare.length > 0 && <Section title="Use it up" lead="Fresh food this week's meals won't finish. Swap one of these in and it won't go to waste.">
+      <View style={{ borderTopWidth: 1, borderColor: t.line }}>
+        {spare.slice(0, 4).map(x => <View key={x.id} style={{ paddingVertical: 10, borderBottomWidth: 1, borderColor: t.line, gap: 4 }}>
+          <T><T font="semi">{x.name}</T>: {x.left} left over (about {money(x.value)})</T>
+          {x.recipes.length > 0 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>{x.recipes.map(r => <TouchableOpacity key={r.id} accessibilityRole="button" onPress={() => openSheet({ type: 'place', id: r.id })} style={{ minHeight: 32, justifyContent: 'center' }}>
+            <T size={13.5} style={{ textDecorationLine: 'underline' }}>{r.name}</T></TouchableOpacity>)}</View>
+            : <T muted size={13}>Freeze it, or add it to next week's plan.</T>}
+        </View>)}
+      </View>
+    </Section>}
+
     <View style={{ backgroundColor: t.surface, borderRadius: 0, padding: 18, marginTop: 16, gap: 10 }}>
       <H size={16}>Same list at other stores</H>
       {Object.entries(list.byStore).sort((a, c) => a[1] - c[1]).map(([k, v]) => {
@@ -265,7 +312,41 @@ function ListScreen({ data, update, priceFeed, openSheet, toast }) {
         </View>;
       })}
     </View>
-    <T muted size={13} style={{ marginTop: 14 }}>{priceFeed?.updatedAt ? `Prices last refreshed ${new Date(priceFeed.updatedAt).toLocaleDateString('en-ZA', { day: 'numeric', month: 'long' })}. ` : 'Prices are estimates until the first monthly refresh. '}Other stores are estimated with an index from PriceCheck's March 2025 basket comparison, so specials and regional prices will differ. Tafel isn't affiliated with any retailer. Store accounts can't be linked because Sixty60, PnP asap! and Woolworths Dash don't offer that to other apps, so each item links to the store's own search.</T>
+    <T muted size={13} style={{ marginTop: 14 }}>{rawFeed?.updatedAt ? `Prices checked ${new Date(rawFeed.updatedAt).toLocaleDateString('en-ZA', { day: 'numeric', month: 'long' })}. ` : 'Prices are estimates until the first monthly refresh. '}{PRICE_NOTE} {plus ? specialsNote(rawFeed) : ''} Tafel isn't affiliated with any retailer. Store accounts can't be linked because Sixty60, PnP asap! and Woolworths Dash don't offer that to other apps, so each item links to the store's own search.</T>
+  </View>;
+}
+
+function PaydayView({ data, priceFeed, plus, openSheet, toast }) {
+  const t = useT();
+  const s = data.settings;
+  if (!plus) return <PlusPitch feature="payday" openSheet={openSheet} />;
+  const p = buildPaydayList(data.plan, s, priceFeed, data.overrides, 4);
+  const copy = async () => { await Clipboard.setStringAsync(paydayAsText(p, s)); toast('Payday list copied'); track('payday_copied'); };
+  const Rows = ({ items }) => { let aisle = ''; return items.map(i => { const head = i.aisle !== aisle ? (aisle = i.aisle) : null; return <View key={i.id}>
+    {head && <T muted size={12.5} font="semi" style={{ marginTop: 12, marginBottom: 2 }}>{head}</T>}
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4, gap: 10 }}><T size={14} style={{ flex: 1 }}>{i.packs > 1 ? i.packs + ' × ' : ''}{i.name}</T><T size={14}>{money2(i.cost)}</T></View>
+  </View>; }); };
+  return <View>
+    <T muted size={14}>Buy the long-life food once, on payday, then top up fresh food each week. Based on repeating this week's meals for four weeks.</T>
+    <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+      {[[money(p.bulkTotal), 'payday shop, once'], [money(p.freshWeek), 'fresh top-up, each week'], [money(p.monthTotal), 'for the month']].map(([v, l]) =>
+        <View key={l} style={{ flex: 1, backgroundColor: t.sunk, padding: 12 }}><H size={22}>{v}</H><T muted size={12.5}>{l}</T></View>)}
+    </View>
+    {p.saving >= 5 && <T size={14} color={t.accent} style={{ marginTop: 10 }}>Each weekly list counts whole packs of maize meal, rice, tins and the like. Bought once for the month, those packs get used up, so the month comes to about {money(p.saving)} less than four weekly lists.</T>}
+    <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}><Btn kind="primary" icon="copy" title="Copy payday list" onPress={copy} /></View>
+    <Section title="Payday shop"><Rows items={p.bulk} /></Section>
+    <Section title="Each week"><Rows items={p.fresh} /></Section>
+  </View>;
+}
+
+function PlusPitch({ feature, openSheet }) {
+  const t = useT();
+  const f = PLUS_FEATURES.find(x => x[0] === feature);
+  return <View style={{ borderWidth: 1, borderColor: t.line, padding: 18, gap: 10, marginTop: 6 }}>
+    <T muted size={11} style={{ letterSpacing: 1.6, textTransform: 'uppercase' }}>Tafel Plus</T>
+    <H size={22}>{f ? f[1] : 'More from Tafel'}</H>
+    <T muted size={14}>Part of Tafel Plus, {PRICE} a month. The weekly plan, the shopping list, swaps and the Cook tab stay free.</T>
+    <Btn kind="primary" title="See Tafel Plus" onPress={() => openSheet({ type: 'plus' })} style={{ alignSelf: 'flex-start' }} />
   </View>;
 }
 
@@ -307,8 +388,12 @@ function CycleSection({ cycle, setCycle, regenerate }) {
   </Section>;
 }
 
-function FitnessScreen({ data, update, regenerate, cycle, setCycle }) {
+function FitnessScreen({ data, update, regenerate, cycle, setCycle, plus, openSheet }) {
   const t = useT();
+  if (!plus) return <View>
+    <PlusPitch feature="training" openSheet={openSheet} />
+    <T muted size={13} style={{ marginTop: 14 }}>Cycle-aware planning is part of Tafel Plus too. Anything you set before stays saved on this device.</T>
+  </View>;
   const f = data.settings.fitness;
   const setF = (k, v) => update(d => { d.settings.fitness[k] = v; });
   const num = (k, nullable) => v => setF(k, v === '' ? (nullable ? null : f[k]) : Number(v));
@@ -352,7 +437,7 @@ function FitnessScreen({ data, update, regenerate, cycle, setCycle }) {
 }
 
 // ---------- settings ----------
-function SettingsScreen({ data, update, priceFeed, user, onSignOut, ent, billing }) {
+function SettingsScreen({ data, update, priceFeed, user, onSignOut, ent, billing, openSheet, toast }) {
   const t = useT();
   const s = data.settings;
   const toggle = (k, v) => update(d => { const a = d.settings[k]; const i = a.indexOf(v); if (i >= 0) a.splice(i, 1); else a.push(v); });
@@ -382,6 +467,13 @@ function SettingsScreen({ data, update, priceFeed, user, onSignOut, ent, billing
       <Field label="Where you shop"><Chips>{Object.keys(STORES).map(k => <Chip key={k} label={shortStore(k)} on={s.store === k} onPress={() => update(d => { d.settings.store = k; })} />)}</Chips></Field>
       <Field label="Meals to plan"><Chips>{['breakfast', 'lunch', 'dinner'].map(m => <Chip key={m} label={cap(m)} on={s.meals[m]} onPress={() => update(d => { d.settings.meals[m] = !s.meals[m]; })} />)}</Chips></Field>
       <SwitchRow title="Count pantry staples in the total" sub="Oil, spices, flour, stock cubes and sauces" value={s.includeStaples} onChange={v => update(d => { d.settings.includeStaples = v; })} />
+      <SwitchRow title="Cook once, eat twice" sub="Some lunches become the night before's dinner, made as a double batch. Less cooking, less waste." value={s.leftovers} onChange={v => { update(d => { d.settings.leftovers = v; }); track('leftovers_' + (v ? 'on' : 'off'), { from: 'settings' }); }} />
+    </Section>
+    <Section title="Weekly reminder" lead="A Sunday-afternoon nudge to plan the week ahead, added to your own calendar. It takes five minutes.">
+      <View style={{ flexDirection: 'row', gap: 18, flexWrap: 'wrap' }}>
+        <Btn title="Add to Google Calendar" onPress={() => { Linking.openURL(reminderCalendarUrl(APP_URL)); track('reminder_added', { kind: 'google' }); }} />
+        {Platform.OS === 'web' && <Btn title="Download for Apple or Outlook" onPress={() => { downloadICS(); track('reminder_added', { kind: 'ics' }); }} />}
+      </View>
     </Section>
     <Section title="Dietary needs" lead="Recipes with anything you avoid are left out of every plan.">
       <Field label="Avoid"><Chips>{Object.entries(DIETS).map(([k, v]) => <Chip key={k} label={v.label} on={s.diets.includes(k)} onPress={() => toggle('diets', k)} />)}</Chips></Field>
@@ -396,6 +488,7 @@ function SettingsScreen({ data, update, priceFeed, user, onSignOut, ent, billing
         </View>; })}</View>}
     </Section>
     <Section title="Your prices" lead="Base prices are Checkers. Type what you actually pay and the plan will use it.">
+      {user && <SwitchRow title="Help improve Tafel's prices" sub="Send the prices you type here, anonymously (item, price, store and date only), so everyone's estimates get closer to what people really pay." value={s.sharePrices} onChange={v => update(d => { d.settings.sharePrices = v; })} />}
       <View style={{ borderWidth: 1, borderColor: t.line, borderRadius: 0, overflow: 'hidden' }}>
         {Object.entries(INGREDIENTS).sort((a, c) => a[1].aisle.localeCompare(c[1].aisle)).map(([id, ing]) => {
           const head = ing.aisle !== aisle ? (aisle = ing.aisle) : null;
@@ -403,13 +496,13 @@ function SettingsScreen({ data, update, priceFeed, user, onSignOut, ent, billing
             {head && <T muted size={13} font="bold" style={{ paddingHorizontal: 12, paddingTop: 12, paddingBottom: 4 }}>{head}</T>}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 6, borderTopWidth: head ? 0 : 1, borderColor: t.line }}>
               <T size={14} style={{ flex: 1 }}>{ing.name}</T>
-              <View style={{ width: 110 }}><NumInput align="right" value={data.overrides[id]} placeholder={priceOf(id, 'checkers', priceFeed, null).toFixed(2)} onChange={v => update(d => { if (v === '') delete d.overrides[id]; else d.overrides[id] = Number(v); })} /></View>
+              <View style={{ width: 110 }}><NumInput align="right" value={data.overrides[id]} placeholder={priceOf(id, 'checkers', priceFeed, null).toFixed(2)} onChange={v => { update(d => { if (v === '') delete d.overrides[id]; else d.overrides[id] = Number(v); }); if (v !== '' && s.sharePrices) reportPrice(user, id, Number(v), s.store); }} /></View>
             </View>
           </View>;
         })}
       </View>
     </Section>
-    {user ? <AccountSection user={user} ent={ent} billing={billing} onSignOut={onSignOut} />
+    {user ? <AccountSection user={user} ent={ent} billing={billing} onSignOut={onSignOut} openSheet={openSheet} />
       : <Section title="Account"><T muted size={13.5}>Plans are saved on this device.</T></Section>}
   </View>;
 }
@@ -479,7 +572,7 @@ function CookScreen({ data, update, priceFeed, openSheet }) {
 }
 
 // ---------- sheet ----------
-function Sheet({ sheet, data, update, priceFeed, close, toast, cyc, openSheet }) {
+function Sheet({ sheet, data, update, priceFeed, close, toast, cyc, openSheet, plus, ent, billing }) {
   const t = useT();
   const { width } = useWindowDimensions();
   if (!sheet) return null;
@@ -491,10 +584,10 @@ function Sheet({ sheet, data, update, priceFeed, close, toast, cyc, openSheet })
     const alts = alternatives(data.plan, +d, slot, s, priceFeed, data.overrides, cyc);
     body = <><H size={22}>Swap {DAYS[d]} {slot}</H><T muted size={14} style={{ marginBottom: 10 }}>Sorted by what it does to this week's total.</T>
       {alts.map(a => {
-        const dl = Math.round(a.total - cur);
-        return <TouchableOpacity key={a.recipe.id} onPress={() => { update(x => { x.plan = applySwap(x.plan, +d, slot, a.recipe.id, s, cyc); x.locked[sheet.key] = a.recipe.id; }); close(); toast('Meal swapped and kept'); }}
+        const dl = Math.round(a.total - cur), pick = a.leftover ? LEFTOVER : a.recipe.id;
+        return <TouchableOpacity key={a.leftover ? 'leftover' : a.recipe.id} onPress={() => { update(x => { x.plan = applySwap(x.plan, +d, slot, pick, s, cyc); x.locked[sheet.key] = pick; }); close(); toast(a.leftover ? 'Leftovers it is' : 'Meal swapped and kept'); }}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, borderBottomWidth: 1, borderColor: t.line }}>
-          <View style={{ flex: 1 }}><T font="semi">{a.favourite ? '♥ ' : ''}{a.recipe.name}</T><T muted size={13}>{a.recipe.mins} min, {a.nutrition.protein} g protein, {a.nutrition.kcal} kcal{cyc && (cyc[+d].phase === 'period' || cyc[+d].phase === 'recovery') ? `, ${a.nutrition.iron} mg iron` : ''}</T></View>
+          <View style={{ flex: 1 }}><T font="semi">{a.leftover ? `Leftovers: ${a.recipe.name}` : `${a.favourite ? '♥ ' : ''}${a.recipe.name}`}</T><T muted size={13}>{a.recipe.mins} min, {a.nutrition.protein} g protein, {a.nutrition.kcal} kcal{cyc && (cyc[+d].phase === 'period' || cyc[+d].phase === 'recovery') ? `, ${a.nutrition.iron} mg iron` : ''}</T></View>
           <T size={13.5} font="semi" color={dl > 0 ? t.bad : dl < 0 ? t.accent : t.muted}>{dl === 0 ? 'Same cost' : (dl > 0 ? '+' : '−') + money(Math.abs(dl))}</T>
         </TouchableOpacity>;
       })}</>;
@@ -553,6 +646,27 @@ function Sheet({ sheet, data, update, priceFeed, close, toast, cyc, openSheet })
       {r.steps.map((x, i) => <View key={i} style={{ flexDirection: 'row', gap: 10, marginBottom: 8 }}>
         <View style={{ width: 24, height: 24, borderRadius: 0, backgroundColor: t.accentSoft, alignItems: 'center', justifyContent: 'center' }}><T size={13} font="bold" color={t.accent}>{i + 1}</T></View>
         <T style={{ flex: 1 }}>{x}</T></View>)}</>;
+  } else if (sheet.type === 'share') {
+    const list = buildList(data.plan, s, priceFeed, data.overrides);
+    const msg = shareText(list, data.plan, s, shareUrl(data.plan));
+    body = <><H size={22}>Share this week</H><T muted size={14} style={{ marginBottom: 12 }}>Send your plan to someone. The link opens your week in Tafel, sized for their household and diet.</T>
+      <View style={{ backgroundColor: t.bg, padding: 12, marginBottom: 14 }}><T size={14}>{msg}</T></View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+        <Btn kind="primary" title="Send on WhatsApp" onPress={() => { Linking.openURL(`https://wa.me/?text=${encodeURIComponent(msg)}`); track('plan_shared', { via: 'whatsapp' }); }} />
+        {Platform.OS !== 'web' && <Btn title="More ways to share" onPress={() => { Share.share({ message: msg }).catch(() => {}); track('plan_shared', { via: 'native' }); }} />}
+        <Btn title="Copy" onPress={async () => { await Clipboard.setStringAsync(msg); toast('Copied'); track('plan_shared', { via: 'copy' }); }} />
+      </View></>;
+  } else if (sheet.type === 'plus') {
+    const web = Platform.OS === 'web';
+    body = <><T muted size={11} style={{ letterSpacing: 1.6, textTransform: 'uppercase' }}>Tafel Plus</T>
+      <H size={26} style={{ marginTop: 4 }}>{ent?.kind === 'trial' ? `Keep Plus after your trial` : `Spend less on the same week`}</H>
+      <T muted size={14} style={{ marginTop: 6, marginBottom: 12 }}>{PRICE} a month. Cancel any time. The weekly plan, shopping list, swaps, favourites and the Cook tab stay free either way.</T>
+      {PLUS_FEATURES.map(([k, l]) => <View key={k} style={{ flexDirection: 'row', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderColor: t.line }}><Icon name="check" size={16} color={t.accent} /><T style={{ flex: 1 }}>{l}</T></View>)}
+      {plus && ent?.kind !== 'trial' ? <T style={{ marginTop: 14 }}>You have Tafel Plus. Thank you.</T>
+        : !ent || ent.kind === 'guest' ? <T muted size={13.5} style={{ marginTop: 14 }}>Sign in to subscribe.</T>
+        : web ? <Btn kind="primary" title={billing.busy ? 'Opening checkout…' : `Subscribe for ${PRICE} a month`} onPress={() => { track('subscribe_clicked', { kind: ent.kind }); billing.subscribe(); }} style={{ marginTop: 16, alignSelf: 'flex-start' }} />
+        : <T style={{ marginTop: 14 }}>Subscribe at {APP_URL.replace('https://', '')}, then come back to the app.</T>}
+      <T muted size={13} style={{ marginTop: 10 }}>Payments are handled securely by Paystack.</T></>;
   } else if (sheet.type === 'text') {
     body = <><H size={22}>Grocery list</H><T muted size={14} style={{ marginBottom: 10 }}>Select all and paste into WhatsApp or Notes.</T>
       <TextInput multiline editable={false} value={listAsText(buildList(data.plan, s, priceFeed, data.overrides), s)}
@@ -588,28 +702,13 @@ function useBilling(user, toast) {
   return { busy, subscribe, manage };
 }
 
-function Paywall({ ent, billing, onSignOut }) {
-  const t = useT();
-  const web = Platform.OS === 'web';
-  return <View style={{ flex: 1, justifyContent: 'flex-end', padding: 24, paddingBottom: 40, maxWidth: 520, width: '100%', alignSelf: 'center', gap: 14 }}>
-    <T font="semi" size={15} style={{ letterSpacing: 6, marginBottom: 20 }}>TAFEL</T>
-    <H size={36}>{ent.kind === 'lapsed' ? 'Your subscription has ended.' : 'Your free month is up.'}</H>
-    <T muted size={16}>Keep planning your weeks for {PRICE} a month. Your settings, prices and plans are saved and waiting.</T>
-    {web ? <Btn kind="primary" title={billing.busy ? 'Opening checkout…' : `Subscribe for ${PRICE} a month`} onPress={billing.subscribe} />
-      : <T>Subscribe at {APP_URL.replace('https://', '')}, then come back to the app.</T>}
-    <T muted size={13}>Payments are handled securely by Paystack. Cancel any time from Settings.</T>
-    <View style={{ flexDirection: 'row', gap: 18, flexWrap: 'wrap' }}>
-      <Btn title="Terms" onPress={() => openLegal('terms')} /><Btn title="Privacy" onPress={() => openLegal('privacy')} /><Btn title="Sign out" onPress={onSignOut} />
-    </View>
-  </View>;
-}
-
-function AccountSection({ user, ent, billing, onSignOut }) {
+function AccountSection({ user, ent, billing, onSignOut, openSheet }) {
   const t = useT();
   const web = Platform.OS === 'web';
   let status;
-  if (ent.kind === 'trial') status = `Free trial: ${ent.daysLeft} ${ent.daysLeft === 1 ? 'day' : 'days'} left, until ${fmtDate(ent.until)}.`;
-  else if (ent.kind === 'subscribed') status = `Subscribed at ${PRICE} a month.${ent.until ? ` Next payment ${fmtDate(ent.until)}.` : ''}`;
+  if (ent.kind === 'trial') status = `Tafel Plus free trial: ${ent.daysLeft} ${ent.daysLeft === 1 ? 'day' : 'days'} left, until ${fmtDate(ent.until)}.`;
+  else if (ent.kind === 'free' || ent.kind === 'lapsed') status = `You're on the free plan. Tafel Plus adds specials, the payday shop and training for ${PRICE} a month.`;
+  else if (ent.kind === 'subscribed') status = `Tafel Plus, ${PRICE} a month.${ent.until ? ` Next payment ${fmtDate(ent.until)}.` : ''}`;
   else if (ent.kind === 'cancelling') status = `Cancelled. You have access until ${fmtDate(ent.until)}.`;
   else if (ent.kind === 'past_due') status = 'Your last payment didn\'t go through. Update your card to keep access.';
   else status = 'Checking your plan…';
@@ -618,7 +717,7 @@ function AccountSection({ user, ent, billing, onSignOut }) {
     <T>Signed in as {user.email}.</T>
     <T muted size={14}>{status}</T>
     <View style={{ flexDirection: 'row', gap: 18, flexWrap: 'wrap', alignItems: 'center' }}>
-      {web && ent.kind === 'trial' && <Btn kind="primary" title={`Subscribe now, ${PRICE} a month`} onPress={billing.subscribe} />}
+      {['trial', 'free', 'lapsed'].includes(ent.kind) && <Btn kind="primary" title={ent.kind === 'trial' ? `Keep Plus, ${PRICE} a month` : `Get Tafel Plus, ${PRICE} a month`} onPress={() => openSheet({ type: 'plus' })} />}
       {web && hasSub && <Btn title="Manage subscription" onPress={billing.manage} />}
       <Btn title="Sign out" onPress={onSignOut} />
     </View>
@@ -664,6 +763,7 @@ function Main() {
   // Cycle data is health information: kept on this device only, never in the cloud.
   const cycleRef = useRef(DEFAULT_CYCLE);
   const replanToast = useRef(null);
+  const plusRef = useRef(true);
   const [cycle, setCycleRaw] = useState(DEFAULT_CYCLE);
   useEffect(() => { AsyncStorage.getItem('tafel-cycle').then(v => { if (v) try { { const c = { ...DEFAULT_CYCLE, ...JSON.parse(v) }; cycleRef.current = c; setCycleRaw(c); } } catch (e) {} }).catch(() => {}); }, []);
   const setCycle = c => {
@@ -671,8 +771,8 @@ function Main() {
     cycleRef.current = c; setCycleRaw(c); AsyncStorage.setItem('tafel-cycle', JSON.stringify(c)).catch(() => {});
     if (JSON.stringify(cycleWeek(c, weekStart())) !== before) setTimeout(() => regenerate(true, true), 0); // re-plan when the week's phases change
   };
-  const cyc = cycleWeek(cycle, weekStart());
   const [data, setData] = useState(null);
+  const [incoming, setIncoming] = useState(null); // a week someone shared, waiting for a yes
   const [priceFeed, setPriceFeed] = useState(null);
   const [tab, setTabRaw] = useState('plan');
   const [day, setDay] = useState(todayIdx());
@@ -693,7 +793,13 @@ function Main() {
       setTimeout(() => toast('Payment received. Your subscription will show in Settings shortly.'), 800);
     }
   }, []);
-  useEffect(() => { loadPriceFeed().then(setPriceFeed); }, []);
+  useEffect(() => { loadPriceFeed().then(setPriceFeed); track('app_opened'); }, []);
+  // A shared week arrives as #w=<code> on the web link.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const m = window.location.hash.match(/[#&]w=([0-9a-z_-]+)/);
+    if (m) { setIncoming(m[1]); window.history.replaceState(null, '', window.location.pathname + window.location.search); }
+  }, []);
   useEffect(() => {
     if (user === undefined && firebaseReady) return;
     if (!user && !guest) return;
@@ -710,7 +816,7 @@ function Main() {
     const next = JSON.parse(JSON.stringify(prev)); fn(next);
     if (next.plan && planInputsKey(prev.settings, prev.overrides) !== planInputsKey(next.settings, next.overrides)) {
       next.locked = validLocks(next.locked, next.settings);
-      next.plan = generatePlan(next.settings, priceFeed, next.overrides, { locked: next.locked, cycle: cycleWeek(cycleRef.current, weekStart()) }).plan;
+      next.plan = generatePlan(forPlan(next.settings, plusRef.current), feedFor(priceFeed, plusRef.current), next.overrides, { locked: next.locked, cycle: plusRef.current ? cycleWeek(cycleRef.current, weekStart()) : null }).plan;
       next.checked = {};
       clearTimeout(replanToast.current); replanToast.current = setTimeout(() => toast('Week updated'), 400);
     }
@@ -719,7 +825,8 @@ function Main() {
   const regenerate = (keepLocks, quiet) => {
     setData(prev => {
       const locked = keepLocks ? validLocks(prev.locked, prev.settings) : {};
-      const res = generatePlan(prev.settings, priceFeed, prev.overrides, { locked, cycle: cycleWeek(cycleRef.current, weekStart()) });
+      const res = generatePlan(forPlan(prev.settings, plusRef.current), feedFor(priceFeed, plusRef.current), prev.overrides, { locked, cycle: plusRef.current ? cycleWeek(cycleRef.current, weekStart()) : null });
+      track('plan_generated', { total: Math.round(res.list.total), over: res.overBudget });
       const next = { ...prev, plan: res.plan, checked: {}, locked };
       saveState(user, next);
       if (!quiet) setTimeout(() => toast(res.warning || (res.overBudget ? 'This is the cheapest week we could find, and it\'s still over budget' : 'New week planned')), 0);
@@ -729,13 +836,31 @@ function Main() {
   };
 
   const billing = useBilling(user, toast);
-  // Fail open: until an account record exists (or if billing is offline), never block someone out.
-  const ent = user ? (account ? entitlement(account) : { ok: true, kind: 'unknown' }) : { ok: true, kind: 'guest' };
+  // Fail open: until an account record exists (or if billing is offline), everyone gets Plus.
+  // Without Firebase (local development) there is no billing, so everything is on.
+  const ent = user ? (account ? entitlement(account) : { ok: true, plus: true, kind: 'unknown' }) : { ok: true, plus: true, kind: 'guest' };
+  const plus = !!ent.plus;
+  plusRef.current = plus;
+  const cyc = plus ? cycleWeek(cycle, weekStart()) : null;
+  const feed = feedFor(priceFeed, plus);
+  // Screens see the settings the planner used: training targets switch off without Plus.
+  const view = data && (plus ? data : { ...data, settings: forPlan(data.settings, false) });
   const doSignOut = async () => { await signOut(); setData(null); };
+  const openSheet = sh => { setSheet(sh); if (sh?.type === 'plus') track('plus_viewed', { kind: ent.kind }); };
+  const adopt = () => {
+    setData(prev => {
+      const leftovers = incoming.includes('----');
+      const settings = leftovers ? { ...prev.settings, leftovers: true } : prev.settings;
+      const plan = decodePlan(incoming, forPlan(settings, plus), cyc);
+      if (!plan) { setTimeout(() => toast('That shared week didn\'t open. Ask for a new link.'), 0); return prev; }
+      const next = { ...prev, settings, plan, locked: {}, checked: {} };
+      saveState(user, next); return next;
+    });
+    setIncoming(null); setTab('plan'); toast('Shared week added'); track('shared_plan_adopted');
+  };
   let gate = null;
   if (firebaseReady && user === undefined) gate = <ActivityIndicator style={{ marginTop: 80 }} color={theme.accent} />;
   else if (!user && !guest) gate = <LoginScreen />;
-  else if (user && !ent.ok) gate = <Paywall ent={ent} billing={billing} onSignOut={doSignOut} />;
   else if (!data) gate = <ActivityIndicator style={{ marginTop: 80 }} color={theme.accent} />;
 
   const s = data?.settings;
@@ -751,18 +876,22 @@ function Main() {
             </View>
             {wide && <TabBar tab={tab} setTab={setTab} wide />}
           </View>
-          {ent.kind === 'trial' && ent.daysLeft <= 7 && <TouchableOpacity onPress={() => setTab('settings')} style={{ backgroundColor: theme.accentSoft, paddingVertical: 10, paddingHorizontal: 14, marginBottom: 4 }}>
-            <T size={13.5}>{ent.daysLeft} {ent.daysLeft === 1 ? 'day' : 'days'} left in your free month. Subscribe in Settings to keep going.</T></TouchableOpacity>}
+          {incoming && <View style={{ backgroundColor: theme.accentSoft, padding: 14, marginBottom: 8, gap: 10 }}>
+            <T size={14.5}>Someone shared their week of meals with you. Use it as your plan? It's sized for your household and diet, and replaces this week's plan.</T>
+            <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}><Btn kind="primary" title="Use this week" onPress={adopt} /><Btn kind="ghost" title="No thanks" onPress={() => setIncoming(null)} /></View>
+          </View>}
+          {ent.kind === 'trial' && ent.daysLeft <= 7 && <TouchableOpacity onPress={() => openSheet({ type: 'plus' })} style={{ backgroundColor: theme.accentSoft, paddingVertical: 10, paddingHorizontal: 14, marginBottom: 4 }}>
+            <T size={13.5}>{ent.daysLeft} {ent.daysLeft === 1 ? 'day' : 'days'} left of Tafel Plus. Planning stays free after that; subscribe to keep specials, the payday shop and training.</T></TouchableOpacity>}
           {ent.kind === 'past_due' && <TouchableOpacity onPress={() => setTab('settings')} style={{ backgroundColor: theme.badSoft, paddingVertical: 10, paddingHorizontal: 14, marginBottom: 4 }}>
             <T size={13.5} color={theme.bad}>Your last payment didn't go through. Update your card in Settings.</T></TouchableOpacity>}
-          {tab === 'plan' && <PlanScreen data={data} update={update} priceFeed={priceFeed} openSheet={setSheet} regenerate={regenerate} day={day} setDay={setDay} narrow={narrow} cyc={cyc} toast={toast} />}
-          {tab === 'cook' && <CookScreen data={data} update={update} priceFeed={priceFeed} openSheet={setSheet} />}
-          {tab === 'list' && <ListScreen data={data} update={update} priceFeed={priceFeed} openSheet={setSheet} toast={toast} />}
-          {tab === 'fitness' && <FitnessScreen data={data} update={update} regenerate={regenerate} cycle={cycle} setCycle={setCycle} />}
-          {tab === 'settings' && <SettingsScreen data={data} update={update} priceFeed={priceFeed} user={user} onSignOut={doSignOut} ent={ent} billing={billing} />}
+          {tab === 'plan' && <PlanScreen data={view} update={update} priceFeed={feed} rawFeed={priceFeed} plus={plus} openSheet={openSheet} regenerate={regenerate} day={day} setDay={setDay} narrow={narrow} cyc={cyc} toast={toast} />}
+          {tab === 'cook' && <CookScreen data={view} update={update} priceFeed={feed} openSheet={openSheet} />}
+          {tab === 'list' && <ListScreen data={view} update={update} priceFeed={feed} rawFeed={priceFeed} plus={plus} openSheet={openSheet} toast={toast} />}
+          {tab === 'fitness' && <FitnessScreen data={data} update={update} regenerate={regenerate} cycle={cycle} setCycle={setCycle} plus={plus} openSheet={openSheet} />}
+          {tab === 'settings' && <SettingsScreen data={data} update={update} priceFeed={feed} user={user} onSignOut={doSignOut} ent={ent} billing={billing} openSheet={openSheet} toast={toast} />}
         </ScrollView>
         {!wide && <TabBar tab={tab} setTab={setTab} />}
-        <Sheet sheet={sheet} data={data} update={update} priceFeed={priceFeed} close={() => setSheet(null)} toast={toast} cyc={cyc} openSheet={setSheet} />
+        <Sheet sheet={sheet} data={view} update={update} priceFeed={feed} close={() => setSheet(null)} toast={toast} cyc={cyc} openSheet={openSheet} plus={plus} ent={ent} billing={billing} />
         {msg && <View pointerEvents="none" accessibilityLiveRegion="polite" style={[{ position: 'absolute', bottom: wide ? 32 : 96, alignSelf: 'center', backgroundColor: theme.ink, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 0 }, shadow]}>
           <T font="semi" size={14} color={theme.bg}>{msg}</T></View>}
       </>}
