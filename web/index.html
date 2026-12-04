@@ -803,6 +803,16 @@ const LONG_LIFE = new Set(['Pantry', 'Tins & jars', 'Frozen']);
 const KEEPS = new Set(['butter', 'cheese', 'eggs', 'onion', 'potato', 'sweet_potato', 'garlic', 'apple', 'butternut', 'lemon', 'gem_squash']);
 
 // What a plate costs: the week's total over every adult-sized portion planned.
+// Another store where the same list is clearly cheaper than what you'll pay at yours
+// (your total includes your specials and your own prices; theirs are regular prices).
+function cheaperElsewhere(list, settings) {
+  const own = settings.store;
+  const best = Object.entries(list.byStore).filter(([st]) => st !== own).sort((a, b) => a[1] - b[1])[0];
+  if (!best) return null;
+  const saving = Math.round(list.total - best[1]);
+  return saving > 5 ? { store: best[0], saving } : null;
+}
+
 function perPlate(list, plan, settings) {
   const meals = plan.days.reduce((n, d) => n + ['breakfast', 'lunch', 'dinner'].filter(sl => d[sl]).length, 0);
   const plates = meals * eaters(settings);
@@ -919,6 +929,7 @@ function snackCandidates(settings) {
 
 // Lunches marked as leftovers always carry the previous night's dinner.
 const LEFTOVER = '@leftover';
+const LEFTOVER_MAX = 3; // leftover lunches a week, at most
 function syncLeftovers(plan, settings) {
   plan.days.forEach((day, d) => {
     if (!day.leftover) return;
@@ -956,8 +967,8 @@ function evaluate(plan, settings, priceFeed, overrides, targets, opts) {
   const counts = {};
   for (const d of plan.days) for (const sl of ['breakfast', 'lunch', 'dinner']) if (d[sl] && !(sl === 'lunch' && d.leftover)) counts[d[sl]] = (counts[d[sl]] || 0) + 1;
   for (const c of Object.values(counts)) score -= (c - 1) * (c - 1) * 30; // repeats
-  // Leftover lunches mean one less meal to cook; worth a little, not at any price.
-  if (settings.leftovers) score += plan.days.filter(d => d.leftover).length * 30;
+  // Leftover lunches mean one less meal to cook: worth it for two or three a week, not most of them.
+  if (settings.leftovers) { const lo = plan.days.filter(d => d.leftover).length; score += Math.min(lo, 2) * 30 - Math.max(0, lo - LEFTOVER_MAX) * 400; }
   // Fresh food bought and not used is money in the bin.
   score -= list.waste * 0.5;
   // Using up the pantry: every meal that cooks with something already in the kitchen counts.
@@ -1020,7 +1031,7 @@ function generatePlan(settings, priceFeed, overrides, opts = {}) {
       if (locked[key] === LEFTOVER) { plan.days[d].leftover = true; continue; }
       if (locked[key]) { plan.days[d][m] = locked[key]; continue; }
       const pool = pools[m];
-      if (m === 'lunch' && d > 0 && canLeftover(s) && rand() < 0.4) { plan.days[d].leftover = true; continue; }
+      if (m === 'lunch' && d > 0 && canLeftover(s) && rand() < 0.25) { plan.days[d].leftover = true; continue; }
       if (!pool.length) continue;
       // Breakfast repeats are fine; bias toward reusing ingredients already chosen.
       plan.days[d][m] = pool[Math.floor(rand() * pool.length)].id;
@@ -1096,6 +1107,18 @@ function planInputsKey(settings, overrides) {
   const { store, favourites, pantry, sharePrices, ...rest } = mergeSettings(settings);
   // The pantry only shapes the plan when the household asks Tafel to use it up.
   return JSON.stringify([rest, rest.useUpPantry ? [...pantry].sort() : null, overrides || {}]);
+}
+
+// Keep (or stop keeping) one meal through re-planning. A leftover lunch is only the
+// night before's dinner, so keeping it keeps that dinner too, and releasing it releases both.
+function toggleKeep(locked, plan, dayIdx, slot) {
+  const out = { ...(locked || {}) };
+  const key = `${dayIdx}:${slot}`, day = plan.days[dayIdx];
+  const lo = slot === 'lunch' && day.leftover && dayIdx > 0;
+  if (out[key]) { delete out[key]; if (lo) delete out[`${dayIdx - 1}:dinner`]; return out; }
+  if (lo) { out[key] = LEFTOVER; if (plan.days[dayIdx - 1].dinner) out[`${dayIdx - 1}:dinner`] = plan.days[dayIdx - 1].dinner; }
+  else if (day[slot]) out[key] = day[slot];
+  return out;
 }
 
 // Kept meals that still fit the current settings.
@@ -1233,7 +1256,7 @@ function encodePlan(plan) {
   return '1' + plan.days.map(d => SHARE_SLOTS.map(sl => sl === 'lunch' && d.leftover ? '----' : d[sl] ? shortCode(d[sl]) : '____').join('')).join('');
 }
 // The receiver's own household, diet and training apply: meals that break their diet are dropped.
-function decodePlan(code, settings, cycle) {
+function decodePlan(code, settings, cycle, priceFeed) {
   const s = mergeSettings(settings);
   const c = String(code || '').trim();
   if (c[0] !== '1' || c.length !== 1 + 7 * 12) return null;
@@ -1247,11 +1270,16 @@ function decodePlan(code, settings, cycle) {
     if (r && r.meal === sl && s.meals[sl] && allowedRecipe(r, s.diets)) { plan.days[d][sl] = id; found++; }
   });
   if (!found) return null;
-  const leftovers = plan.days.some(d => d.leftover);
-  addSnacks(plan, leftovers ? { ...s, leftovers: true } : s, planTargets(s, cycle));
-  plan.createdAt = new Date().toISOString();
-  plan.shared = true;
-  return plan;
+  // Meals that fit the receiver are kept as shared; anything their diet, meal choices or
+  // leftover setting rules out is filled from their own recipes, so the week arrives whole.
+  const locked = {};
+  plan.days.forEach((d, i) => {
+    for (const sl of SHARE_SLOTS) if (d[sl]) locked[`${i}:${sl}`] = d[sl];
+    if (d.leftover && i > 0 && plan.days[i - 1].dinner && canLeftover(s)) { locked[`${i}:lunch`] = LEFTOVER; locked[`${i - 1}:dinner`] = plan.days[i - 1].dinner; }
+  });
+  const res = generatePlan(s, priceFeed, null, { locked: validLocks(locked, s), cycle, iterations: 150 });
+  res.plan.shared = true;
+  return res.plan;
 }
 function shareText(list, plan, settings, url) {
   const s = mergeSettings(settings);
@@ -1285,7 +1313,7 @@ function reminderCalendarUrl(appUrl, now = Date.now()) {
 function reminderICS(appUrl, now = Date.now()) {
   const d = nextSunday(now);
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Tafel//Weekly reminder//EN', 'BEGIN:VEVENT',
-    `UID:tafel-weekly-${ymd(now)}@tafel`, `DTSTAMP:${icsDate(new Date(now), 0, 0)}Z`,
+    `UID:tafel-weekly-${ymd(now)}@tafel`, `DTSTAMP:${new Date(now).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')}`,
     `DTSTART;TZID=Africa/Johannesburg:${icsDate(d, REMINDER.hour, REMINDER.minute)}`,
     `DTEND;TZID=Africa/Johannesburg:${icsDate(d, REMINDER.hour, REMINDER.minute + 15)}`,
     'RRULE:FREQ=WEEKLY;BYDAY=SU', `SUMMARY:${REMINDER.title}`, `DESCRIPTION:Five minutes to plan next week's meals: ${appUrl}`,
@@ -1570,15 +1598,14 @@ const sec=(title,right,body)=>`<section class="sec"><div class="sec-h"><h2>${tit
 // ---------------- Views ----------------
 function summary(list){
   const s=state.settings,b=s.weeklyBudget,t=list.total,over=t>b;
-  const cheapest=Object.entries(list.byStore).sort((a,c)=>a[1]-c[1])[0];
-  const saving=list.byStore[s.store]-cheapest[1];
+  const elsewhere=cheaperElsewhere(list,s);
   const plate=perPlate(list,state.plan,s);
   return `<div class="summary">
     <div><div class="cap soft">Groceries this week at ${shortStore(s.store)}</div><div class="total">${money(t)}<small>of ${money(b)}</small></div></div>
     <div class="state ${over?'over':''}">${over?money(t-b)+' over budget':money(b-t)+' to spare'}${plate?`<br><span class="soft">About ${money(plate)} a plate</span>`:''}</div>
     <div class="line ${over?'over':''}" role="meter" aria-label="Spend against budget" aria-valuemin="0" aria-valuemax="${b}" aria-valuenow="${Math.round(t)}"><i style="width:${Math.min(100,t/b*100)}%"></i></div>
     <div class="tags">${list.specials?`<span class="tag sage">${plural(list.specials,'special')} · saves ${money(list.specialSaving)}</span>`:''}${priceFeed&&priceFeed.updatedAt?`<span class="tag">Prices checked ${shortDate(priceFeed.updatedAt)}</span>`:''}</div>
-    ${saving>5?`<div class="note soft">The same list is about ${money(saving)} less at ${shortStore(cheapest[0])}.</div>`:''}
+    ${elsewhere?`<div class="note soft">The same list is about ${money(elsewhere.saving)} less at ${shortStore(elsewhere.store)}, at regular prices.</div>`:''}
   </div>`;
 }
 
@@ -1632,7 +1659,7 @@ function renderList(){
   const left=main.filter(i=>!state.checked[i.id]).length;
   let h=summary(list)+`<section class="sec">${seg}</section>`;
   let stores=`<div class="stores" role="group" aria-label="Store">`+Object.keys(STORES).map(k=>`<button class="store" data-store="${k}" aria-pressed="${s.store===k}"><span class="cap">${shortStore(k)}</span><span class="v">${money(list.byStore[k])}</span></button>`).join('')+`</div>`;
-  h+=sec('Where to shop','',stores);
+  h+=sec('Where to shop','',stores+(list.specials?`<p class="para">Stores are compared at regular prices. Your ${money2(list.total)} total includes this week's specials at ${shortStore(s.store)}.</p>`:''));
   let lab=`<div class="label"><div class="label-head"><span class="wm">TAFEL</span><span class="cap">Shopping list</span></div>
     <div class="label-meta"><span>Week of ${weekStart().toLocaleDateString('en-ZA',{day:'numeric',month:'long'})}, ${householdLabel(s)}</span><span>${left} of ${main.length} to collect</span></div>`;
   let aisle='';
@@ -1672,7 +1699,7 @@ function renderSettings(){
   let pr=`<p class="para" style="margin-top:0;margin-bottom:14px">Base prices are Checkers. Enter what you pay and every plan will use it.</p><div class="prices">`;let aisle='';
   for(const [id,ing] of Object.entries(INGREDIENTS).sort((a,c)=>a[1].aisle.localeCompare(c[1].aisle))){
     if(ing.aisle!==aisle){aisle=ing.aisle;pr+=`<div class="pr"><span class="ah">${esc(aisle)}</span></div>`}
-    pr+=`<div class="pr"><label for="p-${id}">${esc(ing.name)}</label><input id="p-${id}" type="number" inputmode="decimal" step="0.01" placeholder="${priceOf(id,'checkers',priceFeed,null).toFixed(2)}" data-price="${id}" value="${state.overrides[id]??''}"></div>`;
+    pr+=`<div class="pr"><label for="p-${id}">${esc(ing.name)}</label><input id="p-${id}" type="number" inputmode="decimal" step="0.01" placeholder="${regularPrice(id,'checkers',priceFeed).toFixed(2)}" data-price="${id}" value="${state.overrides[id]??''}"></div>`;
   }
   h+=sec('Your prices','',pr+`</div>`);
   h+=`<p class="para">${userId?'Your settings and plans are saved to your account.':'Your settings and plans are saved in this browser.'}</p>`;
@@ -1804,7 +1831,7 @@ document.addEventListener('click',async e=>{
   if(t.dataset.goal){s.fitness.goal=t.dataset.goal;save();render();return}
   if(t.dataset.fav){const id=t.dataset.fav,was=isFavourite(s,id);s.favourites=toggleFavourite(s,id);save();render();toast(was?'Removed from favourites':'Added to favourites. It will come up more often');return}
   if(t.dataset.kid){const g=t.dataset.kid;s.kids[g]=Math.min(8,Math.max(0,(s.kids[g]||0)+ +t.dataset.n));save();render();return}
-  if(t.dataset.lock){const k=t.dataset.lock;if(state.locked[k])delete state.locked[k];else{const [d,m]=k.split(':');state.locked[k]=m==='lunch'&&state.plan.days[+d].leftover?LEFTOVER:state.plan.days[+d][m]}save();render();return}
+  if(t.dataset.lock){const [d,m]=t.dataset.lock.split(':');state.locked=toggleKeep(state.locked,state.plan,+d,m);save();render();return}
   if(t.dataset.pan){const id=t.dataset.pan,i=s.pantry.indexOf(id);if(i>=0)s.pantry.splice(i,1);else s.pantry.push(id);save();render();document.querySelector(`[data-pan="${id}"]`)?.focus();return}
   if(t.dataset.cook){openSheet({type:'cooknow',id:t.dataset.cook});return}
   if(t.dataset.mins!==undefined){state.cookMins=+t.dataset.mins;render();return}
@@ -1829,7 +1856,7 @@ document.addEventListener('click',async e=>{
   if(a==='listweek'||a==='listpayday'){state.listView=a==='listpayday'?'payday':'week';render()}
   if(a==='copypayday'){try{await navigator.clipboard.writeText(paydayAsText(buildPaydayList(state.plan,s,priceFeed,state.overrides,4),s));toast('Payday list copied')}catch(err){}}
   if(a==='ics'){const b=new Blob([reminderICS(APP_URL)],{type:'text/calendar'});const l=document.createElement('a');l.href=URL.createObjectURL(b);l.download='tafel-weekly-reminder.ics';document.body.appendChild(l);l.click();l.remove()}
-  if(a==='adopt'){const lo=incoming.includes('----');if(lo)s.leftovers=true;const p=decodePlan(incoming,s,cyc());incoming=null;if(p){state.plan=p;state.locked={};state.checked={};state.tab='plan';inputsBefore=planInputsKey(s,state.overrides);save();toast('Shared week added')}else toast("That shared week didn't open");render()}
+  if(a==='adopt'){const p=decodePlan(incoming,s,cyc(),priceFeed);incoming=null;if(p){state.plan=p;state.locked={};state.checked={};state.tab='plan';inputsBefore=planInputsKey(s,state.overrides);save();toast('Shared week added')}else toast("That shared week didn't open");render()}
   if(a==='noadopt'){incoming=null;render()}
   if(a==='copy'){try{await navigator.clipboard.writeText(listAsText(currentList(),s));toast('List copied')}catch(err){openSheet({type:'text'})}}
 });

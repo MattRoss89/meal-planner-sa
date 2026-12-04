@@ -545,6 +545,16 @@ export const LONG_LIFE = new Set(['Pantry', 'Tins & jars', 'Frozen']);
 const KEEPS = new Set(['butter', 'cheese', 'eggs', 'onion', 'potato', 'sweet_potato', 'garlic', 'apple', 'butternut', 'lemon', 'gem_squash']);
 
 // What a plate costs: the week's total over every adult-sized portion planned.
+// Another store where the same list is clearly cheaper than what you'll pay at yours
+// (your total includes your specials and your own prices; theirs are regular prices).
+export function cheaperElsewhere(list, settings) {
+  const own = settings.store;
+  const best = Object.entries(list.byStore).filter(([st]) => st !== own).sort((a, b) => a[1] - b[1])[0];
+  if (!best) return null;
+  const saving = Math.round(list.total - best[1]);
+  return saving > 5 ? { store: best[0], saving } : null;
+}
+
 export function perPlate(list, plan, settings) {
   const meals = plan.days.reduce((n, d) => n + ['breakfast', 'lunch', 'dinner'].filter(sl => d[sl]).length, 0);
   const plates = meals * eaters(settings);
@@ -661,6 +671,7 @@ function snackCandidates(settings) {
 
 // Lunches marked as leftovers always carry the previous night's dinner.
 export const LEFTOVER = '@leftover';
+export const LEFTOVER_MAX = 3; // leftover lunches a week, at most
 function syncLeftovers(plan, settings) {
   plan.days.forEach((day, d) => {
     if (!day.leftover) return;
@@ -698,8 +709,8 @@ function evaluate(plan, settings, priceFeed, overrides, targets, opts) {
   const counts = {};
   for (const d of plan.days) for (const sl of ['breakfast', 'lunch', 'dinner']) if (d[sl] && !(sl === 'lunch' && d.leftover)) counts[d[sl]] = (counts[d[sl]] || 0) + 1;
   for (const c of Object.values(counts)) score -= (c - 1) * (c - 1) * 30; // repeats
-  // Leftover lunches mean one less meal to cook; worth a little, not at any price.
-  if (settings.leftovers) score += plan.days.filter(d => d.leftover).length * 30;
+  // Leftover lunches mean one less meal to cook: worth it for two or three a week, not most of them.
+  if (settings.leftovers) { const lo = plan.days.filter(d => d.leftover).length; score += Math.min(lo, 2) * 30 - Math.max(0, lo - LEFTOVER_MAX) * 400; }
   // Fresh food bought and not used is money in the bin.
   score -= list.waste * 0.5;
   // Using up the pantry: every meal that cooks with something already in the kitchen counts.
@@ -762,7 +773,7 @@ export function generatePlan(settings, priceFeed, overrides, opts = {}) {
       if (locked[key] === LEFTOVER) { plan.days[d].leftover = true; continue; }
       if (locked[key]) { plan.days[d][m] = locked[key]; continue; }
       const pool = pools[m];
-      if (m === 'lunch' && d > 0 && canLeftover(s) && rand() < 0.4) { plan.days[d].leftover = true; continue; }
+      if (m === 'lunch' && d > 0 && canLeftover(s) && rand() < 0.25) { plan.days[d].leftover = true; continue; }
       if (!pool.length) continue;
       // Breakfast repeats are fine; bias toward reusing ingredients already chosen.
       plan.days[d][m] = pool[Math.floor(rand() * pool.length)].id;
@@ -838,6 +849,18 @@ export function planInputsKey(settings, overrides) {
   const { store, favourites, pantry, sharePrices, ...rest } = mergeSettings(settings);
   // The pantry only shapes the plan when the household asks Tafel to use it up.
   return JSON.stringify([rest, rest.useUpPantry ? [...pantry].sort() : null, overrides || {}]);
+}
+
+// Keep (or stop keeping) one meal through re-planning. A leftover lunch is only the
+// night before's dinner, so keeping it keeps that dinner too, and releasing it releases both.
+export function toggleKeep(locked, plan, dayIdx, slot) {
+  const out = { ...(locked || {}) };
+  const key = `${dayIdx}:${slot}`, day = plan.days[dayIdx];
+  const lo = slot === 'lunch' && day.leftover && dayIdx > 0;
+  if (out[key]) { delete out[key]; if (lo) delete out[`${dayIdx - 1}:dinner`]; return out; }
+  if (lo) { out[key] = LEFTOVER; if (plan.days[dayIdx - 1].dinner) out[`${dayIdx - 1}:dinner`] = plan.days[dayIdx - 1].dinner; }
+  else if (day[slot]) out[key] = day[slot];
+  return out;
 }
 
 // Kept meals that still fit the current settings.
@@ -975,7 +998,7 @@ export function encodePlan(plan) {
   return '1' + plan.days.map(d => SHARE_SLOTS.map(sl => sl === 'lunch' && d.leftover ? '----' : d[sl] ? shortCode(d[sl]) : '____').join('')).join('');
 }
 // The receiver's own household, diet and training apply: meals that break their diet are dropped.
-export function decodePlan(code, settings, cycle) {
+export function decodePlan(code, settings, cycle, priceFeed) {
   const s = mergeSettings(settings);
   const c = String(code || '').trim();
   if (c[0] !== '1' || c.length !== 1 + 7 * 12) return null;
@@ -989,11 +1012,16 @@ export function decodePlan(code, settings, cycle) {
     if (r && r.meal === sl && s.meals[sl] && allowedRecipe(r, s.diets)) { plan.days[d][sl] = id; found++; }
   });
   if (!found) return null;
-  const leftovers = plan.days.some(d => d.leftover);
-  addSnacks(plan, leftovers ? { ...s, leftovers: true } : s, planTargets(s, cycle));
-  plan.createdAt = new Date().toISOString();
-  plan.shared = true;
-  return plan;
+  // Meals that fit the receiver are kept as shared; anything their diet, meal choices or
+  // leftover setting rules out is filled from their own recipes, so the week arrives whole.
+  const locked = {};
+  plan.days.forEach((d, i) => {
+    for (const sl of SHARE_SLOTS) if (d[sl]) locked[`${i}:${sl}`] = d[sl];
+    if (d.leftover && i > 0 && plan.days[i - 1].dinner && canLeftover(s)) { locked[`${i}:lunch`] = LEFTOVER; locked[`${i - 1}:dinner`] = plan.days[i - 1].dinner; }
+  });
+  const res = generatePlan(s, priceFeed, null, { locked: validLocks(locked, s), cycle, iterations: 150 });
+  res.plan.shared = true;
+  return res.plan;
 }
 export function shareText(list, plan, settings, url) {
   const s = mergeSettings(settings);
@@ -1027,7 +1055,7 @@ export function reminderCalendarUrl(appUrl, now = Date.now()) {
 export function reminderICS(appUrl, now = Date.now()) {
   const d = nextSunday(now);
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Tafel//Weekly reminder//EN', 'BEGIN:VEVENT',
-    `UID:tafel-weekly-${ymd(now)}@tafel`, `DTSTAMP:${icsDate(new Date(now), 0, 0)}Z`,
+    `UID:tafel-weekly-${ymd(now)}@tafel`, `DTSTAMP:${new Date(now).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')}`,
     `DTSTART;TZID=Africa/Johannesburg:${icsDate(d, REMINDER.hour, REMINDER.minute)}`,
     `DTEND;TZID=Africa/Johannesburg:${icsDate(d, REMINDER.hour, REMINDER.minute + 15)}`,
     'RRULE:FREQ=WEEKLY;BYDAY=SU', `SUMMARY:${REMINDER.title}`, `DESCRIPTION:Five minutes to plan next week's meals: ${appUrl}`,

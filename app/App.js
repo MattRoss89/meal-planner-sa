@@ -18,7 +18,7 @@ import {
   recipeById, recipeNutrition, dayNutrition, generatePlan, alternatives, applySwap, storeSearchUrl,
   pantryChoices, cookFromPantry, placeRecipe, COOK_TIMES, canLeaveOut, standInQty,
   PRICE_NOTE, perPlate, activeSpecials, useItUp, buildPaydayList, paydayAsText, LEFTOVER,
-  encodePlan, decodePlan, shareText, reminderCalendarUrl, reminderICS, specialsNote,
+  encodePlan, decodePlan, shareText, reminderCalendarUrl, reminderICS, specialsNote, toggleKeep, cheaperElsewhere, regularPrice,
 } from './src/core';
 import {
   firebaseReady, watchUser, signInWithGoogleWeb, signInWithGoogleIdToken, signOut,
@@ -119,8 +119,7 @@ function LoginScreen() {
 function Summary({ list, settings, plan, rawFeed, plus, onPlus }) {
   const t = useT();
   const b = settings.weeklyBudget, total = list.total, over = total > b;
-  const cheapest = Object.entries(list.byStore).sort((a, c) => a[1] - c[1])[0];
-  const saving = list.byStore[settings.store] - cheapest[1];
+  const elsewhere = cheaperElsewhere(list, settings);
   const plate = plan ? perPlate(list, plan, settings) : 0;
   const onSpecial = !plus ? activeSpecials(settings.store, rawFeed).length : 0;
   return <View style={{ paddingTop: 22, gap: 10 }}>
@@ -140,7 +139,7 @@ function Summary({ list, settings, plan, rawFeed, plus, onPlus }) {
       {onSpecial > 0 && <Tag tone="sage" onPress={onPlus} label={`${plural(onSpecial, 'item')} on special · Plus`} />}
       {rawFeed?.updatedAt && <Tag label={`Prices checked ${shortDate(rawFeed.updatedAt)}`} />}
     </View>
-    {saving > 5 && <T muted size={13.5}>The same list is about {money(saving)} less at {shortStore(cheapest[0])}.</T>}
+    {elsewhere && <T muted size={13.5}>The same list is about {money(elsewhere.saving)} less at {shortStore(elsewhere.store)}, at regular prices.</T>}
   </View>;
 }
 
@@ -217,7 +216,7 @@ function PlanScreen({ data, update, priceFeed, rawFeed, plus, openSheet, regener
           {r && <View style={{ flexDirection: narrow ? 'column' : 'row' }}>
             <View style={{ flexDirection: 'row' }}>
               <IconBtn name="swap" label={`Swap ${m}`} onPress={() => openSheet({ type: 'swap', key })} />
-              <IconBtn name="keep" on={lk} color={lk ? t.train : t.ink} label={lk ? `Stop keeping ${r.name}` : `Keep ${r.name} when re-planning`} onPress={() => { update(x => { if (lk) delete x.locked[key]; else x.locked[key] = lo ? LEFTOVER : d[m]; }); toast(lk ? 'No longer kept' : 'Kept when you re-plan'); }} />
+              <IconBtn name="keep" on={lk} color={lk ? t.train : t.ink} label={lk ? `Stop keeping ${r.name}` : `Keep ${r.name} when re-planning`} onPress={() => { update(x => { x.locked = toggleKeep(x.locked, x.plan, day, m); }); toast(lk ? 'No longer kept' : lo ? `Kept, with ${DAYS[day - 1]}'s dinner` : 'Kept when you re-plan'); }} />
             </View>
             {!narrow && <IconBtn name="heart" on={fav} color={fav ? t.cycle : t.ink} label={fav ? `Remove ${r.name} from favourites` : `Add ${r.name} to favourites`}
               onPress={() => { update(x => { x.settings.favourites = toggleFavourite(x.settings, r.id); }); toast(fav ? 'Removed from favourites' : 'Added to favourites. It will come up more often'); }} />}
@@ -278,6 +277,7 @@ function ListScreen({ data, update, priceFeed, rawFeed, plus, openSheet, toast }
       })}
     </View>
 
+    {list.specials > 0 && <T muted size={12.5} style={{ marginTop: 8 }}>Stores are compared at regular prices. Your {money2(list.total)} total includes this week's specials at {shortStore(s.store)}.</T>}
     <View style={{ marginTop: 16, backgroundColor: t.card, borderWidth: 1, borderColor: t.line, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 10 }}>
       {main.map(i => {
         const head = i.aisle !== aisle ? (aisle = i.aisle) : null;
@@ -528,7 +528,7 @@ function SettingsScreen({ data, update, priceFeed, user, onSignOut, ent, billing
             {head && <T muted size={13} font="bold" style={{ paddingHorizontal: 12, paddingTop: 12, paddingBottom: 4 }}>{head}</T>}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 6, borderTopWidth: head ? 0 : 1, borderColor: t.line }}>
               <T size={14} style={{ flex: 1 }}>{ing.name}</T>
-              <View style={{ width: 110 }}><NumInput align="right" value={data.overrides[id]} placeholder={priceOf(id, 'checkers', priceFeed, null).toFixed(2)} onChange={v => { update(d => { if (v === '') delete d.overrides[id]; else d.overrides[id] = Number(v); }); if (v !== '' && s.sharePrices) reportPrice(user, id, Number(v), s.store); }} /></View>
+              <View style={{ width: 110 }}><NumInput align="right" value={data.overrides[id]} placeholder={regularPrice(id, 'checkers', priceFeed).toFixed(2)} onChange={v => { update(d => { if (v === '') delete d.overrides[id]; else d.overrides[id] = Number(v); }); if (v !== '' && s.sharePrices) reportPrice(user, id, Number(v), s.store); }} /></View>
             </View>
           </View>;
         })}
@@ -694,8 +694,8 @@ function Sheet({ sheet, data, update, priceFeed, close, toast, cyc, openSheet, p
       <H size={26} style={{ marginTop: 4 }}>{ent?.kind === 'trial' ? `Keep Plus after your trial` : `Spend less on the same week`}</H>
       <T muted size={14} style={{ marginTop: 6, marginBottom: 12 }}>{PRICE} a month. Cancel any time. The weekly plan, shopping list, swaps, favourites and the Cook tab stay free either way.</T>
       {PLUS_FEATURES.map(([k, l]) => <View key={k} style={{ flexDirection: 'row', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderColor: t.line }}><Icon name="check" size={16} color={t.accent} /><T style={{ flex: 1 }}>{l}</T></View>)}
-      {plus && ent?.kind !== 'trial' ? <T style={{ marginTop: 14 }}>You have Tafel Plus. Thank you.</T>
-        : !ent || ent.kind === 'guest' ? <T muted size={13.5} style={{ marginTop: 14 }}>Sign in to subscribe.</T>
+      {!ent || ent.kind === 'guest' || ent.kind === 'unknown' ? <T muted size={13.5} style={{ marginTop: 14 }}>{ent?.kind === 'unknown' ? 'Checking your account. Try again in a moment.' : 'Sign in to subscribe.'}</T>
+        : ['subscribed', 'cancelling', 'past_due'].includes(ent.kind) ? <T style={{ marginTop: 14 }}>You have Tafel Plus. Thank you.</T>
         : web ? <Btn kind="primary" title={billing.busy ? 'Opening checkout…' : `Subscribe for ${PRICE} a month`} onPress={() => { track('subscribe_clicked', { kind: ent.kind }); billing.subscribe(); }} style={{ marginTop: 16, alignSelf: 'flex-start' }} />
         : <T style={{ marginTop: 14 }}>Subscribe at {APP_URL.replace('https://', '')}, then come back to the app.</T>}
       <T muted size={13} style={{ marginTop: 10 }}>Payments are handled securely by Paystack.</T></>;
@@ -882,11 +882,9 @@ function Main() {
   const openSheet = sh => { setSheet(sh); if (sh?.type === 'plus') track('plus_viewed', { kind: ent.kind }); };
   const adopt = () => {
     setData(prev => {
-      const leftovers = incoming.includes('----');
-      const settings = leftovers ? { ...prev.settings, leftovers: true } : prev.settings;
-      const plan = decodePlan(incoming, forPlan(settings, plus), cyc);
+      const plan = decodePlan(incoming, forPlan(prev.settings, plus), cyc, feedFor(priceFeed, plus));
       if (!plan) { setTimeout(() => toast('That shared week didn\'t open. Ask for a new link.'), 0); return prev; }
-      const next = { ...prev, settings, plan, locked: {}, checked: {} };
+      const next = { ...prev, plan, locked: {}, checked: {} };
       saveState(user, next); return next;
     });
     setIncoming(null); setTab('plan'); toast('Shared week added'); track('shared_plan_adopted');

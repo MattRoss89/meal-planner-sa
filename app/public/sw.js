@@ -2,7 +2,10 @@
 // with no signal). __BUILD__ is replaced at build time, so each deploy gets fresh caches.
 const VERSION = '__BUILD__';
 const SHELL = `tafel-shell-${VERSION}`, RUNTIME = `tafel-runtime-${VERSION}`, FEED = 'tafel-feed';
-const PRECACHE = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png'];
+// The built app's scripts and fonts are added at build time (scripts/pwa.mjs), so the new
+// version is complete offline as soon as it installs, not only after a second visit.
+const PRECACHE = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png'/*__ASSETS__*/];
+const PAGE_TIMEOUT_MS = 4000; // on a weak signal in the shop, fall back to the saved app after this
 const FEED_HOST = 'cdn.jsdelivr.net';
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 
@@ -26,17 +29,23 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // Pages: the network first, so a deploy shows straight away; the saved shell when offline.
+  // Pages: the network first, so a deploy shows straight away; the saved app when offline or
+  // when the network is too slow. Only the app's start page is saved, not payment callbacks.
   if (req.mode === 'navigate' && url.origin === location.origin) {
-    e.respondWith(fromNetwork(req, SHELL).catch(async () => (await caches.match(req)) || caches.match('/')));
+    const saved = () => caches.match('/', { cacheName: SHELL }).then(r => r || caches.match('/'));
+    const net = fetch(req).then(res => {
+      if (res && res.ok && url.pathname === '/' && !url.search.includes('reference=')) e.waitUntil(caches.open(SHELL).then(c => c.put('/', res.clone())));
+      return res;
+    });
+    const slow = new Promise(resolve => setTimeout(resolve, PAGE_TIMEOUT_MS)).then(saved);
+    e.respondWith(Promise.race([net.catch(saved), slow.then(r => r || net)]).then(r => r || net));
     return;
   }
   // The price feed: answer from the cache at once, refresh it in the background.
   if (url.host === FEED_HOST && url.pathname.endsWith('/prices.json')) {
-    e.respondWith(caches.match(req).then(hit => {
-      const fresh = fromNetwork(req, FEED).catch(() => hit);
-      return hit || fresh;
-    }));
+    const fresh = fromNetwork(req, FEED);
+    e.waitUntil(fresh.catch(() => {}));
+    e.respondWith(caches.match(req).then(hit => hit || fresh));
     return;
   }
   // Built scripts, fonts and images have versioned names: the cache first.
