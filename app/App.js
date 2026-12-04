@@ -55,6 +55,38 @@ function downloadICS() {
   a.href = URL.createObjectURL(new Blob([reminderICS(APP_URL)], { type: 'text/calendar' }));
   a.download = 'tafel-weekly-reminder.ics'; document.body.appendChild(a); a.click(); a.remove();
 }
+// Installing the web app (PWA). The browser's install prompt is caught in index.html
+// (scripts/pwa.mjs) and kept on window.__tafelInstall until someone taps Install.
+const isWeb = Platform.OS === 'web' && typeof window !== 'undefined';
+function useInstall() {
+  const standalone = () => isWeb && ((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true);
+  const [state, setState] = useState(() => ({ can: isWeb && !!window.__tafelInstall, installed: standalone() }));
+  useEffect(() => {
+    if (!isWeb) return;
+    const on = () => setState({ can: !!window.__tafelInstall, installed: standalone() });
+    window.addEventListener('tafel-installable', on); window.addEventListener('tafel-installed', on);
+    return () => { window.removeEventListener('tafel-installable', on); window.removeEventListener('tafel-installed', on); };
+  }, []);
+  const install = async () => {
+    const p = window.__tafelInstall; if (!p) return;
+    p.prompt(); const r = await p.userChoice.catch(() => null);
+    track('pwa_install_prompt', { outcome: r?.outcome || 'unknown' });
+    window.__tafelInstall = null; setState({ can: false, installed: r?.outcome === 'accepted' || standalone() });
+  };
+  const ios = isWeb && /iphone|ipad|ipod/i.test(window.navigator.userAgent || '');
+  return { ...state, ios, install, show: isWeb && !state.installed };
+}
+function InstallSection() {
+  const t = useT();
+  const app = useInstall();
+  if (!app.show) return null;
+  return <Section title="Install Tafel" lead="Put Tafel on your home screen like an app. It opens full screen, and your plan and shopping list still open in the shop when there's no signal.">
+    {app.can ? <Btn kind="primary" title="Install Tafel" onPress={app.install} style={{ alignSelf: 'flex-start' }} />
+      : app.ios ? <T size={14}>In Safari, tap the Share button, then <T font="semi" size={14}>Add to Home Screen</T>.</T>
+      : <T size={14}>Open your browser's menu and choose <T font="semi" size={14}>Install app</T> or <T font="semi" size={14}>Add to Home screen</T>.</T>}
+  </Section>;
+}
+const START_TAB = (() => { try { const v = isWeb && new URLSearchParams(window.location.search).get('tab'); return ['plan', 'cook', 'list', 'fitness', 'settings'].includes(v) ? v : 'plan'; } catch (e) { return 'plan'; } })();
 const feedFor = (feed, plus) => plus || !feed ? feed : { ...feed, specials: undefined };
 
 // ---------- login ----------
@@ -469,6 +501,7 @@ function SettingsScreen({ data, update, priceFeed, user, onSignOut, ent, billing
       <SwitchRow title="Count pantry staples in the total" sub="Oil, spices, flour, stock cubes and sauces" value={s.includeStaples} onChange={v => update(d => { d.settings.includeStaples = v; })} />
       <SwitchRow title="Cook once, eat twice" sub="Some lunches become the night before's dinner, made as a double batch. Less cooking, less waste." value={s.leftovers} onChange={v => { update(d => { d.settings.leftovers = v; }); track('leftovers_' + (v ? 'on' : 'off'), { from: 'settings' }); }} />
     </Section>
+    <InstallSection />
     <Section title="Weekly reminder" lead="A Sunday-afternoon nudge to plan the week ahead, added to your own calendar. It takes five minutes.">
       <View style={{ flexDirection: 'row', gap: 18, flexWrap: 'wrap' }}>
         <Btn title="Add to Google Calendar" onPress={() => { Linking.openURL(reminderCalendarUrl(APP_URL)); track('reminder_added', { kind: 'google' }); }} />
@@ -774,7 +807,7 @@ function Main() {
   const [data, setData] = useState(null);
   const [incoming, setIncoming] = useState(null); // a week someone shared, waiting for a yes
   const [priceFeed, setPriceFeed] = useState(null);
-  const [tab, setTabRaw] = useState('plan');
+  const [tab, setTabRaw] = useState(START_TAB);
   const [day, setDay] = useState(todayIdx());
   const [sheet, setSheet] = useState(null);
   const [msg, setMsg] = useState(null);
@@ -793,7 +826,7 @@ function Main() {
       setTimeout(() => toast('Payment received. Your subscription will show in Settings shortly.'), 800);
     }
   }, []);
-  useEffect(() => { loadPriceFeed().then(setPriceFeed); track('app_opened'); }, []);
+  useEffect(() => { loadPriceFeed().then(setPriceFeed); track('app_opened', { installed: isWeb && /source=pwa/.test(window.location.search) }); }, []);
   // A shared week arrives as #w=<code> on the web link.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;

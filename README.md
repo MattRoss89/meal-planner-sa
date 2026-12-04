@@ -23,3 +23,10 @@ Weekly meal planner for South Africa: budget-aware meal plans, dietary filters, 
 - The weekly reminder is a repeating Sunday 16:00 calendar event (Google Calendar link, or an .ics file on the web). No push-notification package is needed.
 - Analytics: set `POSTHOG_KEY` in `app/src/config.js` to switch on anonymous events (`app_opened`, `plan_generated`, `list_copied`, `plan_shared`, `shared_plan_adopted`, `plus_viewed`, `subscribe_clicked`, ...). Add a line to the privacy policy first.
 - Price reports: people who opt in send the prices they type, anonymously, to the Firestore `priceReports` collection (create-only rules in `app/firestore.rules`; deploy them with `npm run deploy:web` in `app/`).
+
+## Installable web app (PWA)
+The web app installs to the home screen on Android, iPhone and desktop, and opens offline (the plan and shopping list are saved on the device; prices are cached).
+- `app/public/manifest.webmanifest`, `app/public/icons/` (drawn by `app/scripts/make-icons.mjs`) and `app/public/sw.js` are copied into `dist/` by `expo export`.
+- `app/scripts/pwa.mjs dist` runs after the export (in CI and `npm run build:web`/`deploy:web`): it adds the manifest, icons, iOS tags and service-worker registration to `index.html`, and stamps `sw.js` with the build id so each deploy clears old caches.
+- The service worker serves pages network-first (offline fallback), the price feed stale-while-revalidate, and hashed scripts, fonts and icons cache-first. Sign-in, Firestore and payments are never cached.
+- Settings has an "Install Tafel" section (Install button on Android/desktop Chrome, Add to Home Screen steps on iPhone). Home-screen shortcuts open the list, the week or the Cook tab (`?tab=`).
