@@ -63,7 +63,7 @@ jobs:
           node scripts/pwa.mjs dist
           test -f dist/index.html && test -f dist/privacy.html && test -f dist/sw.js && test -f dist/manifest.webmanifest
           grep -q 'rel="manifest"' dist/index.html
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: web-dist
           path: app/dist
