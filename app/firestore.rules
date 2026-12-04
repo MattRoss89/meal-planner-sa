@@ -10,6 +10,17 @@ service cloud.firestore {
       allow read: if request.auth != null && request.auth.uid == uid;
       allow write: if false;
     }
+    // Anonymous price reports from people who opt in: signed-in users may add one,
+    // nobody can read, change or delete them from the app.
+    match /priceReports/{id} {
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['item', 'price', 'store', 'at'])
+        && request.resource.data.item is string && request.resource.data.item.size() <= 40
+        && request.resource.data.store is string && request.resource.data.store.size() <= 20
+        && request.resource.data.at is string && request.resource.data.at.size() == 10
+        && request.resource.data.price is number && request.resource.data.price > 0 && request.resource.data.price < 5000;
+      allow read, update, delete: if false;
+    }
     // Public price feed: anyone can read; nobody writes from the app.
     match /prices/{doc} {
       allow read: if true;

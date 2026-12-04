@@ -18,3 +18,9 @@ export const GOOGLE_CLIENT_IDS = {
 // Optional public JSON price feed, refreshed monthly (same shape as prices.example.json).
 // Leave empty to use the built-in estimates.
 export const PRICE_FEED_URL = 'https://cdn.jsdelivr.net/gh/MattRoss89/meal-planner-sa@main/prices.json';
+
+// Usage analytics (PostHog). Off while the key is empty. Events are anonymous: a random
+// device id, the event name and a few numbers; never names, emails, meals or health data.
+// Before turning this on, add a line about it to legal/details.json (privacy policy).
+export const POSTHOG_KEY = '';
+export const POSTHOG_HOST = 'https://eu.i.posthog.com';

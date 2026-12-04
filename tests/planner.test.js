@@ -102,7 +102,8 @@ describe('grocery list maths', () => {
   });
   test('store comparison follows the price index order', () => {
     const b = list.byStore;
-    assert.ok(b.shoprite <= b.checkers && b.checkers <= b.pnp && b.pnp <= b.spar && b.spar <= b.woolworths);
+    const order = Object.keys(C.STORES).sort((x, y) => C.STORES[x].index - C.STORES[y].index);
+    for (let i = 1; i < order.length; i++) assert.ok(b[order[i - 1]] <= b[order[i]], `${order[i - 1]} <= ${order[i]}`);
   });
   test('your own prices override the estimates', () => {
     const cheap = C.buildList(res.plan, s, null, Object.fromEntries(list.items.map(i => [i.id, 1])));

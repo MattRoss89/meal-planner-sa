@@ -207,7 +207,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;
       <div class="facts" aria-label="At a glance">
         <div><b id="f-recipes"></b><span class="cap soft">Local recipes</span></div>
         <div><b>5</b><span class="cap soft">Stores compared</span></div>
-        <div><b>30 days</b><span class="cap soft">Free, then R20/month</span></div>
+        <div><b>Free</b><span class="cap soft">to plan, Plus R20/month</span></div>
       </div>
     </div>
 
@@ -252,7 +252,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;
   <p class="cap kicker" style="margin-top:22px">Prices</p>
   <div class="money-grid">
     <div><div class="huge" id="m-total"></div><p class="huge-cap" id="m-cap"></p></div>
-    <div><div class="bars" id="m-bars"></div><p class="bars-note">Estimates, not quotes. Base prices are regular Checkers shelf prices, refreshed on the 1st of each month; other stores are estimated with an index from PriceCheck&rsquo;s March 2025 basket comparison, as reported by BusinessTech. Specials and regional prices will differ.</p></div>
+    <div><div class="bars" id="m-bars"></div><p class="bars-note">Estimates, not quotes. Base prices are regular Checkers shelf prices, refreshed on the 1st of each month; other stores are estimated from published basket comparisons (Pick n Pay and Woolworths, November 2026; Shoprite and Spar, August 2025). With Tafel Plus, this week&rsquo;s specials are checked every week and priced in. Regional prices will differ.</p></div>
   </div>
 </div></section>
 
@@ -276,14 +276,14 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;
   <div class="notes">
     <div class="note"><h3>Your data stays yours</h3><p>Sign in with Google and your plans follow you from phone to laptop. No one else can see them, we never sell them, and you can ask us to delete everything at any time. Read the <a class="u" href="https://meal-planner-sa.web.app/privacy.html">privacy policy</a>.</p></div>
     <div class="note"><h3>Straight to the store</h3><p>Every item links to its search at Checkers, Pick n Pay, Woolworths, Shoprite or Spar. Shop there as you always do, signed in to your own account. Tafel isn&rsquo;t affiliated with any of them.</p></div>
-    <div class="note"><h3>Honest about prices</h3><p>Totals are estimates from regular shelf prices, refreshed monthly. Specials will usually bring your bill in lower, never higher. Pay something different? Enter your own price and every plan uses it.</p></div>
-    <div class="note"><h3>R20 a month, first month free</h3><p>Your first 30 days cost nothing and need no card. After that it&rsquo;s R20 a month through Paystack, and you can cancel in two taps.</p></div>
+    <div class="note"><h3>Honest about prices</h3><p>Totals are estimates from regular shelf prices, refreshed monthly, with a date on every total. Tafel Plus checks the specials every week and plans around them. Pay something different? Enter your own price and every plan uses it.</p></div>
+    <div class="note"><h3>Free to plan. Plus is R20 a month.</h3><p>The weekly plan, the costed shopping list, swaps, leftovers, sharing and the Cook tab are free for good. Tafel Plus adds this week&rsquo;s specials, the payday shop and training, at R20 a month through Paystack, with the first 30 days free and no card needed.</p></div>
   </div>
 </div></section>
 
 <section class="close"><div class="wrap" style="padding-top:22px">
   <h2>Sunday's sorted. What's for dinner is too.</h2>
-  <div class="row"><a class="btn" href="https://meal-planner-sa.web.app">Plan my week <span class="ar" aria-hidden="true"></span></a><span class="soft">First month free, then R20 a month. Works on any phone or computer.</span></div>
+  <div class="row"><a class="btn" href="https://meal-planner-sa.web.app">Plan my week <span class="ar" aria-hidden="true"></span></a><span class="soft">Free to plan. Tafel Plus free for 30 days, then R20 a month. Works on any phone or computer.</span></div>
 </div></section>
 </main>
 
@@ -295,15 +295,18 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;
 // Pure JavaScript with no dependencies, used by both the Expo app and the web preview.
 
 // ---------- Stores ----------
-// Price index relative to Checkers (= 1.00). Checkers R1,618 vs PnP R1,676 vs
-// Woolworths R2,097 for the same basket (PriceCheck via BusinessTech, Mar 2025).
+// Price index relative to Checkers (= 1.00), used when the price feed has none.
+// Pick n Pay and Woolworths: a November 2026 basket (PnP R867.89, Checkers R883.40,
+// Woolworths R990.39). Shoprite and Spar: BusinessTech's August 2025 basket.
 const STORES = {
-  shoprite:   { name: 'Shoprite',     index: 0.97, search: q => `https://www.shoprite.co.za/search?Search=${encodeURIComponent(q)}` },
+  shoprite:   { name: 'Shoprite',     index: 1.00, search: q => `https://www.shoprite.co.za/search?Search=${encodeURIComponent(q)}` },
   checkers:   { name: 'Checkers / Sixty60', index: 1.00, search: q => `https://www.checkers.co.za/search?Search=${encodeURIComponent(q)}` },
-  pnp:        { name: 'Pick n Pay / asap!', index: 1.04, search: q => `https://www.pnp.co.za/search/${encodeURIComponent(q)}` },
-  spar:       { name: 'Spar',         index: 1.06, search: q => `https://www.spar.co.za/search?q=${encodeURIComponent(q)}` },
-  woolworths: { name: 'Woolworths / Dash', index: 1.30, search: q => `https://www.woolworths.co.za/cat?Ntt=${encodeURIComponent(q)}` },
+  pnp:        { name: 'Pick n Pay / asap!', index: 0.98, search: q => `https://www.pnp.co.za/search/${encodeURIComponent(q)}` },
+  spar:       { name: 'Spar',         index: 0.98, search: q => `https://www.spar.co.za/search?q=${encodeURIComponent(q)}` },
+  woolworths: { name: 'Woolworths / Dash', index: 1.12, search: q => `https://www.woolworths.co.za/cat?Ntt=${encodeURIComponent(q)}` },
 };
+// How the store comparison is worked out, for the small print under prices.
+const PRICE_NOTE = 'Base prices are regular Checkers shelf prices. Other stores are estimated from published basket comparisons (Pick n Pay and Woolworths, November 2026; Shoprite and Spar, August 2025), so regional prices will differ.';
 
 // ---------- Ingredients ----------
 // [name, packQty, unit, packPriceRand(Checkers est.), aisle, flags, protein, kcal, searchTerm, staple]
@@ -372,12 +375,22 @@ const INGREDIENTS = {
   curry:        I('Curry powder', 100, 'g', 24.99, 'Pantry', '', 0, 0, 'curry powder', true),
   soy_sauce:    I('Soy sauce', 250, 'ml', 24.99, 'Pantry', 'g', 8, 60, 'soy sauce', true),
   peri:         I('Peri-peri sauce', 250, 'ml', 34.99, 'Pantry', '', 0.5, 40, 'peri peri sauce', true),
+  lamb:         I('Lamb stewing pieces', 1000, 'g', 189.99, 'Meat & fish', 'm', 17, 250, 'lamb stew'),
+  sugar_beans:  I('Sugar beans (410 g)', 1, 'ea', 17.99, 'Tins & jars', '', 20, 300, 'sugar beans tin'),
+  creamed_corn: I('Creamed sweetcorn (410 g)', 1, 'ea', 18.99, 'Tins & jars', '', 7, 290, 'creamed sweetcorn'),
+  rolls:        I('Hot dog rolls (6)', 6, 'ea', 22.99, 'Bakery', 'g', 5, 160, 'hot dog rolls'),
+  masala:       I('Masala (curry spice mix)', 100, 'g', 27.99, 'Pantry', '', 0, 0, 'masala curry spice', true),
+  sugar:        I('White sugar', 2500, 'g', 54.99, 'Pantry', '', 0, 400, 'white sugar 2.5kg', true),
+  vinegar:      I('Brown vinegar', 750, 'ml', 16.99, 'Pantry', '', 0, 20, 'brown spirit vinegar', true),
+  cinnamon:     I('Ground cinnamon', 50, 'g', 29.99, 'Pantry', '', 4, 250, 'ground cinnamon', true),
+  yeast:        I('Instant dry yeast (5 x 10 g)', 50, 'g', 24.99, 'Pantry', '', 40, 325, 'instant dry yeast', true),
+  baking_powder:I('Baking powder', 200, 'g', 29.99, 'Pantry', '', 0, 50, 'baking powder', true),
 };
 
 // Iron in mg per 100 g/ml (or per item for 'ea'), and ingredients that supply vitamin C,
 // which helps the body absorb iron from plant foods. Approximate values; SA maize meal and
 // bread flour are iron-fortified.
-const IRON = {"onion": 0.2, "tomato": 0.3, "potato": 0.8, "sweet_potato": 0.6, "carrot": 0.3, "cabbage": 4.7, "spinach": 2.7, "butternut": 8.4, "green_pepper": 0.4, "garlic": 0.5, "banana": 0.3, "apple": 0.2, "avocado": 1.1, "mushrooms": 0.5, "broccoli": 2.9, "chicken_pieces": 0.9, "chicken_breast": 0.7, "mince": 2.6, "boerewors": 2.0, "beef_stew": 2.6, "pork_chops": 0.8, "hake": 0.5, "tuna": 1.6, "pilchards": 8.0, "eggs": 0.9, "milk": 0.03, "cheese": 0.2, "butter": 0, "yoghurt": 0.1, "bread": 0.8, "wraps": 1.5, "rice": 0.8, "maize_meal": 3.8, "pasta": 1.3, "oats": 4.3, "samp": 3.0, "lentils": 7.5, "soya": 9.0, "baked_beans": 6.0, "chakalaka": 3.0, "chickpeas": 7.0, "tomato_can": 1.3, "coconut_milk": 6.6, "peanut_butter": 1.9, "frozen_veg": 0.8, "frozen_peas": 1.5, "mayo": 0.3, "oil": 0, "flour": 1.2, "stock": 0, "curry": 0, "soy_sauce": 2.0, "peri": 0, "chicken_livers": 9.0, "bacon": 0.6, "sweetcorn": 1.2, "gem_squash": 0.6, "lemon": 0.3, "passata": 0.6};
+const IRON = {"onion": 0.2, "tomato": 0.3, "potato": 0.8, "sweet_potato": 0.6, "carrot": 0.3, "cabbage": 4.7, "spinach": 2.7, "butternut": 8.4, "green_pepper": 0.4, "garlic": 0.5, "banana": 0.3, "apple": 0.2, "avocado": 1.1, "mushrooms": 0.5, "broccoli": 2.9, "chicken_pieces": 0.9, "chicken_breast": 0.7, "mince": 2.6, "boerewors": 2.0, "beef_stew": 2.6, "pork_chops": 0.8, "hake": 0.5, "tuna": 1.6, "pilchards": 8.0, "eggs": 0.9, "milk": 0.03, "cheese": 0.2, "butter": 0, "yoghurt": 0.1, "bread": 0.8, "wraps": 1.5, "rice": 0.8, "maize_meal": 3.8, "pasta": 1.3, "oats": 4.3, "samp": 3.0, "lentils": 7.5, "soya": 9.0, "baked_beans": 6.0, "chakalaka": 3.0, "chickpeas": 7.0, "tomato_can": 1.3, "coconut_milk": 6.6, "peanut_butter": 1.9, "frozen_veg": 0.8, "frozen_peas": 1.5, "mayo": 0.3, "oil": 0, "flour": 1.2, "stock": 0, "curry": 0, "soy_sauce": 2.0, "peri": 0, "chicken_livers": 9.0, "bacon": 0.6, "sweetcorn": 1.2, "gem_squash": 0.6, "lemon": 0.3, "passata": 0.6, "lamb": 1.6, "sugar_beans": 5.0, "creamed_corn": 1.6, "rolls": 1.0, "masala": 0, "sugar": 0, "vinegar": 0, "cinnamon": 8.0, "yeast": 2.2, "baking_powder": 0};
 const VIT_C = new Set(["tomato", "green_pepper", "broccoli", "cabbage", "spinach", "potato", "sweet_potato", "tomato_can", "chakalaka", "butternut", "frozen_peas", "frozen_veg", "lemon", "gem_squash", "passata"]);
 for (const [id, ing] of Object.entries(INGREDIENTS)) { ing.iron = IRON[id] || 0; ing.vitC = VIT_C.has(id); }
 
@@ -465,6 +478,63 @@ const RECIPES = [
   R('d_chicken_rice', 'One-pot chicken & rice', 'dinner', 50, { chicken_pieces: 1000, rice: 300, onion: 150, tomato_can: 1, frozen_veg: 300, stock: 2, oil: 15 }, ['Brown chicken with onion.', 'Add rice, tomatoes, stock and 600 ml water.', 'Cover and cook 25 min; stir in veg for the last 5.']),
   R('d_lemon_hake', 'Lemon hake, potatoes & broccoli', 'dinner', 40, { hake: 600, lemon: 1, potato: 600, broccoli: 1, butter: 30 }, ['Roast potato chunks 25 min at 220°C.', 'Add hake with butter and lemon; roast 12 min.', 'Steam broccoli to serve.']),
   R('d_roast_chicken_veg', 'Roast chicken & veg', 'dinner', 55, { chicken_pieces: 1200, butternut: 1, broccoli: 1, onion: 150, oil: 30 }, ['Roast chicken with butternut and onion 45 min at 200°C.', 'Add broccoli for the last 10 min.'], true),
+
+  // Breakfast (South African)
+  R('b_tomato_smoor_eggs', 'Tomato smoor & fried eggs on toast', 'breakfast', 15, { eggs: 8, tomato: 400, onion: 150, bread: 8, oil: 15 }, ['Fry the sliced onion in oil until soft, then add chopped tomato and cook 5 min into a thick smoor.', 'Fry the eggs in a separate pan.', 'Serve the eggs and smoor on toast.']),
+  R('b_umphokoqo', 'Umphokoqo (crumbly pap) with yoghurt', 'breakfast', 25, { maize_meal: 400, yoghurt: 600, sugar: 20 }, ['Bring 500 ml salted water to the boil and pour in the maize meal without stirring.', 'Cover and cook 5 min, then mix with a fork into crumbs and steam on low heat 15 min, fluffing now and then.', 'Serve warm or cold with yoghurt (amasi if you have it) and a little sugar.']),
+  R('b_roosterkoek_eggs', 'Pan roosterkoek with eggs & tomato', 'breakfast', 75, { flour: 350, yeast: 10, sugar: 10, eggs: 6, tomato: 300, butter: 30 }, ['Mix flour, yeast, sugar and a pinch of salt with about 220 ml warm water into a soft dough; leave to rise 45 min.', 'Shape into 8 balls and cook in a dry, covered pan on low heat about 8 min a side until hollow when tapped.', 'Serve hot with butter, fried eggs and sliced tomato.']),
+  R('b_pap_pb_banana', 'Soft pap with peanut butter & banana', 'breakfast', 15, { maize_meal: 300, peanut_butter: 60, banana: 2, sugar: 20 }, ['Whisk the maize meal into 1.2 L boiling water and simmer 10 min, stirring often.', 'Stir in the peanut butter and sugar.', 'Top with sliced banana.']),
+  R('b_butternut_fritters', 'Butternut fritters with cinnamon sugar', 'breakfast', 35, { butternut: 0.5, flour: 150, eggs: 2, baking_powder: 10, sugar: 30, cinnamon: 5, oil: 60, yoghurt: 300 }, ['Boil the cubed butternut until soft, then drain and mash.', 'Mix in the eggs, flour and baking powder, then fry spoonfuls in hot oil until golden on both sides.', 'Dust with cinnamon sugar and serve with yoghurt.']),
+  R('b_boerewors_eggs', 'Boerewors, eggs & grilled tomato', 'breakfast', 20, { boerewors: 400, eggs: 8, tomato: 300 }, ['Pan-fry the boerewors about 12 min, turning, until cooked through.', 'Fry the eggs in the same pan and grill the halved tomatoes.', 'Serve together.'], true),
+  R('b_chakalaka_eggs', 'Chakalaka baked eggs & toast', 'breakfast', 20, { chakalaka: 1, eggs: 8, cheese: 60, bread: 4 }, ['Heat the chakalaka in a pan until bubbling.', 'Make 8 hollows, crack in the eggs and scatter over the cheese.', 'Cover and cook 6 min on low heat; serve with toast.']),
+  R('b_mealie_bread', 'Mealie bread with butter', 'breakfast', 60, { creamed_corn: 1, flour: 250, eggs: 2, baking_powder: 15, milk: 125, butter: 40, cheese: 60 }, ['Mix the creamed corn, eggs, milk and 20 g melted butter, then fold in the flour, baking powder, cheese and a pinch of salt.', 'Pour into a greased loaf tin and bake 45 min at 180°C.', 'Slice warm and serve with the rest of the butter.']),
+  R('b_beans_toast', 'Baked beans & cheese on toast', 'breakfast', 10, { baked_beans: 2, bread: 8, cheese: 80 }, ['Heat the baked beans.', 'Toast the bread.', 'Spoon over the beans and top with grated cheese.']),
+  R('b_morogo_eggs_pap', 'Morogo-style spinach & egg scramble with pap', 'breakfast', 25, { maize_meal: 250, spinach: 250, eggs: 6, onion: 100, tomato: 200, oil: 15 }, ['Cook soft pap with the maize meal and 1 L water, about 15 min.', 'Fry the onion and tomato, add the chopped spinach and cook until wilted.', 'Stir in the beaten eggs and scramble gently; serve with the pap.']),
+  R('b_smoor_avo_toast', 'Tomato smoor & avo toast', 'breakfast', 15, { tomato: 500, onion: 150, bread: 8, avocado: 2, oil: 15 }, ['Fry the onion in oil until soft, add chopped tomato and cook 5 min.', 'Toast the bread and top with sliced avo.', 'Spoon the warm smoor over and season with salt and pepper.']),
+  // Lunch (South African)
+  R('l_boerewors_rolls', 'Boerewors rolls with chakalaka', 'lunch', 20, { boerewors: 500, rolls: 4, chakalaka: 1, onion: 100, oil: 10 }, ['Braai or pan-fry the boerewors about 12 min until cooked through.', 'Fry the sliced onion in oil until soft and heat the chakalaka.', 'Fill the rolls with wors, onion and chakalaka.']),
+  R('l_braai_broodjies', 'Braai broodjies', 'lunch', 15, { bread: 8, cheese: 120, tomato: 200, onion: 80, butter: 30 }, ['Butter the outsides of the bread.', 'Fill with grated cheese, sliced tomato and thinly sliced onion.', 'Toast in a closed grid over the coals, or in a pan, until golden and melted.']),
+  R('l_morogo_pap', 'Morogo-style spinach & pap', 'lunch', 30, { maize_meal: 400, spinach: 500, onion: 150, tomato: 300, oil: 20 }, ['Cook stiff pap with the maize meal and about 1 L water, 20 min.', 'Fry the onion in oil, add chopped tomato and cook 5 min.', 'Add the chopped spinach and cook until soft; serve with the pap.']),
+  R('l_sousboontjies', 'Sousboontjies on toast', 'lunch', 20, { sugar_beans: 2, onion: 100, vinegar: 30, sugar: 20, bread: 8 }, ['Soften the chopped onion in a little water.', 'Add the drained beans, vinegar and sugar and simmer 10 min, mashing a few beans to thicken.', 'Season and serve on toast.']),
+  R('l_pilchards_pap', 'Pilchards in tomato gravy with pap', 'lunch', 25, { pilchards: 2, onion: 150, tomato: 300, maize_meal: 300 }, ['Cook soft pap with the maize meal and 1.2 L water, about 15 min.', 'Soften the onion, add chopped tomato and cook 5 min.', 'Add the pilchards with their sauce and heat through; serve over the pap.']),
+  R('l_tuna_chakalaka_wraps', 'Tuna & chakalaka wraps', 'lunch', 10, { wraps: 4, tuna: 2, chakalaka: 1, cabbage: 0.2 }, ['Mix the drained tuna with the chakalaka.', 'Fill the wraps with the tuna mix and shredded cabbage.', 'Roll up and serve.']),
+  R('l_mince_jaffles', 'Mince & cheese jaffles', 'lunch', 25, { mince: 300, onion: 100, bread: 8, cheese: 60, butter: 30 }, ['Brown the mince with the onion and season well.', 'Butter the outsides of the bread and fill with mince and cheese.', 'Toast in a jaffle iron or pan until golden.']),
+  R('l_chip_roll', 'Slap chip rolls', 'lunch', 30, { potato: 800, oil: 60, rolls: 4, vinegar: 30 }, ['Cut the potatoes into thick chips and boil 5 min, then drain and dry.', 'Fry in the oil until soft and golden.', 'Sprinkle with vinegar and salt and pile into the rolls.']),
+  R('l_coronation_wraps', 'Curried chicken mayo wraps', 'lunch', 20, { chicken_breast: 400, mayo: 60, yoghurt: 100, curry: 5, wraps: 4, cabbage: 0.15 }, ['Pan-fry the chicken until cooked, then cool and shred.', 'Mix the mayo, yoghurt and curry powder and stir through the chicken.', 'Fill the wraps with chicken and shredded cabbage.']),
+  R('l_potato_egg_salad', 'Potato & egg salad', 'lunch', 25, { potato: 800, eggs: 6, mayo: 80, onion: 50, spinach: 100 }, ['Boil the cubed potatoes 12 min and the eggs 8 min; cool.', 'Mix the potato and chopped egg with mayo and finely chopped onion.', 'Serve on spinach leaves.']),
+  R('l_chickpea_roti', 'Chickpea & potato curry rotis', 'lunch', 25, { chickpeas: 2, potato: 300, onion: 100, masala: 10, tomato_can: 1, wraps: 4, oil: 15 }, ['Fry the onion with the masala in oil for 2 min.', 'Add the small-cubed potato, tomatoes and drained chickpeas; simmer 15 min until the potato is soft.', 'Spoon into warmed wraps and roll up.']),
+  R('l_sheba_pap', 'Pap & sheba (tomato gravy)', 'lunch', 25, { maize_meal: 400, tomato: 500, onion: 150, green_pepper: 1, oil: 20 }, ['Cook stiff pap with the maize meal and about 1 L water, 20 min.', 'Fry the onion and pepper in oil, add chopped tomato and simmer 10 min into a thick gravy.', 'Serve the sheba over the pap.']),
+  R('l_kerrie_eiers', 'Kerrie-eiers (curried eggs) on bread', 'lunch', 20, { eggs: 8, onion: 150, curry: 10, vinegar: 30, sugar: 15, bread: 8 }, ['Boil the eggs 8 min, cool and quarter.', 'Fry the sliced onion with the curry powder, then add vinegar, sugar and 50 ml water and simmer 3 min.', 'Pour over the eggs and serve with bread.']),
+  R('l_peri_chicken_slaw', 'Peri-peri chicken, slaw & avo', 'lunch', 20, { chicken_breast: 500, peri: 40, cabbage: 0.3, carrot: 150, mayo: 40, lemon: 1, avocado: 2 }, ['Coat the chicken in peri-peri sauce and pan-fry until cooked; slice.', 'Toss shredded cabbage and grated carrot with mayo and lemon juice.', 'Serve the chicken on the slaw with sliced avo.'], true),
+  R('l_bean_chakalaka_pap', 'Bean & chakalaka stew with pap', 'lunch', 25, { sugar_beans: 2, chakalaka: 1, onion: 100, maize_meal: 300, oil: 15 }, ['Cook soft pap with the maize meal and 1.2 L water, about 15 min.', 'Fry the onion in oil, add the drained beans and chakalaka and simmer 8 min.', 'Serve over the pap.']),
+  // Dinner (South African)
+  R('d_kerrie_mince', 'Kerrie-mince (curried mince) & rice', 'dinner', 35, { mince: 500, onion: 150, potato: 300, carrot: 150, curry: 15, tomato_can: 1, frozen_peas: 150, rice: 300, oil: 15 }, ['Fry the onion with the curry powder, then brown the mince.', 'Add the diced potato and carrot, tomatoes and 200 ml water; simmer 20 min, adding the peas for the last 5.', 'Serve with rice.']),
+  R('d_cape_malay_chicken', 'Cape Malay chicken curry & sambal', 'dinner', 55, { chicken_pieces: 1000, onion: 200, garlic: 0.5, curry: 15, cinnamon: 3, sugar: 10, tomato_can: 1, tomato: 200, rice: 300, oil: 20 }, ['Fry the onion and garlic in oil, add the curry powder and cinnamon, then brown the chicken.', 'Add the tinned tomatoes, sugar and 200 ml water; cover and simmer 35 min.', 'Serve with rice and a quick sambal of chopped tomato, salt and a little vinegar or lemon.']),
+  R('d_denningvleis', 'Denningvleis (sweet-sour lamb) & rice', 'dinner', 120, { lamb: 800, onion: 300, garlic: 0.5, vinegar: 60, sugar: 30, rice: 300, oil: 15 }, ['Brown the lamb in oil, then add the sliced onion and garlic and cook until soft.', 'Add 300 ml water, cover and simmer gently 1.5 h until tender.', 'Stir in the vinegar and sugar, simmer 10 min more and serve with rice.']),
+  R('d_tomato_bredie', 'Tomato bredie with beef & rice', 'dinner', 120, { beef_stew: 800, tomato: 600, tomato_can: 1, onion: 200, potato: 300, sugar: 10, cinnamon: 2, rice: 250, oil: 15 }, ['Brown the beef in oil, then add the onion and cook until soft.', 'Add chopped fresh and tinned tomatoes, cinnamon, sugar and 200 ml water; cover and simmer 1 h.', 'Add the potato and simmer 30 min more until thick; serve with rice.']),
+  R('d_lamb_potjie', 'Lamb & vegetable potjie', 'dinner', 150, { lamb: 900, potato: 600, carrot: 300, butternut: 0.5, onion: 200, green_pepper: 1, stock: 2, oil: 20 }, ['Brown the lamb and onion in a heavy pot or potjie.', 'Add the stock and 300 ml water, cover and simmer 1 h.', 'Layer the potato, carrot, butternut and pepper on top without stirring; cover and cook 1 h more.']),
+  R('d_umngqusho_beef', 'Umngqusho with beef', 'dinner', 150, { samp: 400, beef_stew: 500, onion: 150, tomato_can: 1, stock: 2, oil: 15 }, ['Soak the samp and beans overnight, then simmer 1.5 h until nearly soft.', 'Brown the beef and onion, add the tomatoes, stock and 300 ml water; simmer 1 h.', 'Stir the samp into the beef and cook 20 min more until creamy.']),
+  R('d_umngqusho_butternut', 'Umngqusho with butternut & spinach', 'dinner', 120, { samp: 400, butternut: 0.5, spinach: 200, onion: 150, curry: 5, oil: 20 }, ['Soak the samp and beans overnight, then simmer 1.5 h until soft.', 'Fry the onion with the curry powder, add the cubed butternut and cook 15 min with a splash of water.', 'Stir in the samp and spinach and cook until the spinach wilts.']),
+  R('d_vetkoek_mince', 'Vetkoek with curried mince', 'dinner', 90, { flour: 400, yeast: 10, sugar: 15, oil: 80, mince: 400, onion: 150, carrot: 100, tomato_can: 1, curry: 10 }, ['Mix flour, yeast, sugar, a pinch of salt and about 250 ml warm water into a soft dough; leave to rise 45 min.', 'Brown the mince with the onion, carrot and curry powder, add the tomatoes and simmer 20 min.', 'Shape the dough into 8 balls and fry in hot oil about 4 min a side until golden; split and fill with mince.']),
+  R('d_chicken_bunny', 'Chicken bunny chow', 'dinner', 60, { bread: 20, chicken_breast: 600, potato: 400, onion: 150, masala: 15, garlic: 0.5, tomato_can: 1, oil: 20 }, ['Fry the onion and garlic with the masala, add the cubed chicken and brown.', 'Add the potato, tomatoes and 300 ml water; simmer 25 min until the potato is soft.', 'Hollow out quarter loaves of bread, fill with curry and top with the bread you removed.']),
+  R('d_durban_bean_curry', 'Durban sugar bean curry & rice', 'dinner', 35, { sugar_beans: 3, potato: 300, onion: 150, tomato: 300, masala: 15, garlic: 0.5, rice: 300, oil: 20 }, ['Fry the onion and garlic with the masala for 2 min.', 'Add the chopped tomato, cubed potato and 300 ml water; simmer 15 min.', 'Add the drained beans, simmer 5 min more and serve with rice.']),
+  R('d_hake_curry', 'Durban-style hake curry & rice', 'dinner', 30, { hake: 600, onion: 150, tomato_can: 1, tomato: 200, masala: 15, garlic: 0.5, rice: 300, oil: 20 }, ['Fry the onion and garlic with the masala, then add both tomatoes and simmer 10 min.', 'Add the hake in chunks and simmer gently 8 min without stirring too much.', 'Serve with rice.']),
+  R('d_pickled_fish', 'Cape pickled fish with bread', 'dinner', 40, { hake: 800, onion: 400, vinegar: 250, sugar: 40, curry: 15, flour: 40, oil: 40, bread: 4 }, ['Dust the hake in flour and fry in oil until golden.', 'Simmer sliced onion in the vinegar, sugar, curry powder and 150 ml water for 10 min.', 'Pour over the fish, cool and refrigerate overnight; serve with bread.']),
+  R('d_tomato_frikkadels', 'Frikkadels in tomato sauce & rice', 'dinner', 45, { mince: 500, onion: 100, eggs: 1, bread: 2, tomato_can: 2, rice: 300, oil: 15 }, ['Mix the mince, grated onion, egg and soaked bread; shape into balls.', 'Brown the balls in oil, add the tomatoes and 100 ml water and simmer 20 min.', 'Serve with rice.']),
+  R('d_lentil_frikkadels', 'Lentil frikkadels, mash & peas', 'dinner', 50, { lentils: 250, onion: 100, eggs: 1, flour: 50, potato: 800, butter: 30, milk: 100, frozen_peas: 200 }, ['Simmer the lentils in water 15 min until soft and dry; mash with grated onion, egg and flour.', 'Shape into patties and bake 20 min at 200°C, turning once.', 'Serve with buttery mash and peas.']),
+  R('d_koolbredie', 'Koolbredie (lamb & cabbage stew)', 'dinner', 120, { lamb: 700, cabbage: 0.5, potato: 600, onion: 150, oil: 15 }, ['Brown the lamb and onion in oil.', 'Add 300 ml water, cover and simmer 1 h.', 'Add the shredded cabbage and cubed potato and simmer 40 min more until soft.']),
+  R('d_cabbage_bean_stew', 'Cabbage, potato & bean stew', 'dinner', 40, { cabbage: 0.5, potato: 800, sugar_beans: 2, onion: 150, carrot: 200, tomato_can: 1, curry: 5, oil: 20 }, ['Fry the onion and carrot with the curry powder.', 'Add the cubed potato, tomatoes and 400 ml water; simmer 15 min.', 'Add the shredded cabbage and beans and simmer 15 min more.']),
+  R('d_sunday_roast', 'Sunday roast chicken, potatoes & gem squash', 'dinner', 80, { chicken_pieces: 1200, potato: 800, gem_squash: 4, butter: 20, frozen_peas: 200, oil: 20 }, ['Roast the seasoned chicken and potato chunks in oil for 1 h at 200°C.', 'Boil the halved gem squash 15 min, then add a little butter to each.', 'Serve with peas.']),
+  R('d_creamy_livers', 'Creamy peri-peri chicken livers & rice', 'dinner', 25, { chicken_livers: 500, peri: 50, onion: 150, garlic: 0.25, milk: 200, spinach: 150, rice: 300, oil: 15 }, ['Fry the onion and garlic, then add the livers and cook 6 min.', 'Stir in peri-peri sauce and milk and simmer 5 min; add the spinach to wilt.', 'Serve with rice.']),
+  R('d_braai_chicken_sheba', 'Braaied chicken, pap & sheba', 'dinner', 50, { chicken_pieces: 1000, maize_meal: 300, tomato: 400, onion: 150, oil: 20 }, ['Season the chicken and braai or roast 40 min at 200°C.', 'Cook stiff pap with the maize meal and about 800 ml water.', 'Fry the onion in oil, add chopped tomato and simmer 10 min into sheba; serve together.']),
+  R('d_chicken_breyani', 'Chicken breyani', 'dinner', 75, { chicken_pieces: 800, rice: 300, lentils: 80, potato: 300, onion: 150, yoghurt: 150, masala: 15, tomato: 200, oil: 30 }, ['Fry the onion until golden, then add masala, chicken, chopped tomato and yoghurt; cook 20 min.', 'Par-boil the rice and lentils separately; fry the potato cubes until golden.', 'Layer rice, lentils and potato over the chicken, add 200 ml water, cover tightly and steam 30 min on low heat.']),
+  R('d_hake_smoor', 'Hake in tomato smoor with pap', 'dinner', 35, { hake: 600, tomato: 500, onion: 200, green_pepper: 1, maize_meal: 300, oil: 20 }, ['Cook soft pap with the maize meal and 1.2 L water.', 'Fry the onion and pepper, add chopped tomato and simmer 10 min.', 'Lay the hake in the smoor, cover and cook 8 min; serve with the pap.']),
+  R('d_chicken_sosaties', 'Chicken sosaties & avo salad', 'dinner', 35, { chicken_breast: 800, onion: 150, green_pepper: 2, curry: 10, yoghurt: 100, avocado: 2, tomato: 300 }, ['Mix the yoghurt and curry powder and coat the cubed chicken; marinate 15 min.', 'Thread onto skewers with onion and pepper and braai or grill 12 min, turning.', 'Serve with a salad of avo and tomato.'], true),
+  R('d_wors_chakalaka_cabbage', 'Boerewors with chakalaka & cabbage', 'dinner', 25, { boerewors: 600, chakalaka: 1, cabbage: 0.5, onion: 100, oil: 10 }, ['Braai or pan-fry the boerewors about 12 min.', 'Fry the onion and shredded cabbage in oil until just soft.', 'Stir in the chakalaka, heat through and serve with the wors.'], true),
+  R('d_bobotie_peppers', 'Bobotie-stuffed peppers', 'dinner', 45, { mince: 500, green_pepper: 3, onion: 150, eggs: 2, milk: 150, curry: 10, spinach: 100, oil: 10 }, ['Fry the onion with the curry powder and brown the mince.', 'Fill the halved peppers with mince and pour over the eggs whisked with the milk.', 'Bake 25 min at 180°C and serve with wilted spinach.'], true),
+  R('d_chakalaka_mince_pap', 'Chakalaka mince & pap', 'dinner', 30, { mince: 500, chakalaka: 2, onion: 100, maize_meal: 350 }, ['Cook stiff pap with the maize meal and about 900 ml water.', 'Brown the mince with the onion.', 'Stir in the chakalaka and simmer 10 min; serve with the pap.']),
+  R('d_soya_kerrie_mince', 'Soya kerrie-mince & rice', 'dinner', 35, { soya: 200, onion: 150, potato: 300, carrot: 150, curry: 15, tomato_can: 1, frozen_peas: 150, rice: 300, oil: 20 }, ['Fry the onion with the curry powder.', 'Add the soya mince, diced potato and carrot, tomatoes and 500 ml water; simmer 20 min.', 'Add the peas for the last 5 min and serve with rice.']),
+  R('d_durban_lamb_curry', 'Durban lamb curry & rice', 'dinner', 100, { lamb: 700, potato: 400, onion: 200, tomato: 300, masala: 20, garlic: 0.5, rice: 250, oil: 20 }, ['Fry the onion and garlic with the masala, then brown the lamb.', 'Add the chopped tomato and 300 ml water; cover and simmer 1 h.', 'Add the potato and simmer 25 min more; serve with rice.']),
   // Pantry rescues (Cook tab only)
   RESCUE('r_tomato_egg_rice', 'Tomato & egg fried rice', 'dinner', 20, { rice: 300, eggs: 6, passata: 250, oil: 30 }, ['Cook the rice (leftover rice is even better).', 'Scramble the eggs in half the oil until just set; lift them out.', 'Fry the passata in the rest of the oil for 3 min until it darkens, then add the rice and toss.', 'Fold the eggs back in and season with salt and pepper.']),
   RESCUE('r_egg_rice_bowl', 'Fried egg & soy rice bowl', 'lunch', 15, { rice: 300, eggs: 4, soy_sauce: 30, oil: 15 }, ['Cook the rice.', 'Fry the eggs until the edges crisp.', 'Spoon rice into bowls, top with an egg and a splash of soy sauce.']),
@@ -552,7 +622,10 @@ const KID_GROUPS = {
 // Recipes most children happily eat (mild, familiar).
 const KID_FRIENDLY = new Set(['b_bacon_eggs','b_french_toast','b_mince_toast','b_flapjacks','l_toasted_sarmie','l_tuna_pasta_salad','l_corn_fritters','d_mac_cheese','d_chicken_pasta','d_frikkadels','d_chicken_casserole','d_hake_wraps','d_chicken_rice','d_potato_omelette','d_chakalaka_chicken','d_lemon_hake','b_oats_banana','b_eggs_toast','b_maize_porridge','b_yog_oats','b_pb_toast','b_vegan_oats','b_fruit_yog','b_eggs_avo',
   'l_tuna_wraps','l_chicken_sarmie','l_egg_wraps','l_quesadilla','l_pilchards_toast','l_butternut_soup','l_chakalaka_bread',
-  'd_bolognese','d_wors_pap','d_hake_chips','d_fishcakes','d_cottage_pie','d_soya_bolognese','d_pork_mash','d_mushroom_pasta','d_stirfry','d_egg_fried_rice','d_tuna_bake','d_roast_chicken_veg','d_garlic_chicken','d_samp_beans']);
+  'd_bolognese','d_wors_pap','d_hake_chips','d_fishcakes','d_cottage_pie','d_soya_bolognese','d_pork_mash','d_mushroom_pasta','d_stirfry','d_egg_fried_rice','d_tuna_bake','d_roast_chicken_veg','d_garlic_chicken','d_samp_beans',
+  'b_umphokoqo','b_roosterkoek_eggs','b_pap_pb_banana','b_butternut_fritters','b_boerewors_eggs','b_mealie_bread','b_beans_toast','b_tomato_smoor_eggs',
+'l_boerewors_rolls','l_braai_broodjies','l_mince_jaffles','l_chip_roll','l_potato_egg_salad','l_pilchards_pap',
+'d_kerrie_mince','d_vetkoek_mince','d_tomato_frikkadels','d_lentil_frikkadels','d_sunday_roast','d_braai_chicken_sheba','d_tomato_bredie','d_soya_kerrie_mince']);
 
 function kidCount(s) { return Object.values((s && s.kids) || {}).reduce((a, n) => a + (Number(n) || 0), 0); }
 // Adult-portion equivalents for the whole household.
@@ -576,6 +649,8 @@ const DEFAULT_SETTINGS = {
   includeStaples: false,
   pantry: [],          // ingredient ids the household already has (the Cook tab)
   useUpPantry: false,  // plan the week around what's in the pantry; owned items leave the list total
+  leftovers: false,    // cook once, eat twice: some lunches are the night before's dinner
+  sharePrices: false,  // send prices the household types in, anonymously, to improve estimates
   fitness: {
     enabled: false,
     weightKg: 75, heightCm: 178, age: 30, sex: 'male',
@@ -600,6 +675,8 @@ function mergeSettings(s) {
     favourites: Array.isArray(s.favourites) ? s.favourites.filter(id => RECIPES.some(r => r.id === id)) : [],
     pantry: Array.isArray(s.pantry) ? [...new Set(s.pantry)].filter(id => INGREDIENTS[id] && !INGREDIENTS[id].staple) : [],
     useUpPantry: !!s.useUpPantry,
+    leftovers: !!s.leftovers,
+    sharePrices: !!s.sharePrices,
   };
 }
 
@@ -623,12 +700,60 @@ function fitnessTargets(f) {
 // priceFeed: { items: { id: { price, pack? } }, storeIndex?: {store: idx}, updatedAt, source }
 // overrides: { id: price } set by the user.
 function priceOf(id, store, priceFeed, overrides) {
-  const ing = INGREDIENTS[id];
   if (overrides && overrides[id] != null && overrides[id] !== '') return Number(overrides[id]);
+  const sp = specialFor(id, store, priceFeed);
+  if (sp) return Math.round(Number(sp.price) * 100) / 100;
+  return regularPrice(id, store, priceFeed);
+}
+// The everyday shelf price, ignoring specials and the household's own prices.
+function regularPrice(id, store, priceFeed) {
+  const ing = INGREDIENTS[id];
   const feed = priceFeed && priceFeed.items && priceFeed.items[id];
   const base = feed && feed.price ? Number(feed.price) : ing.price;
   const idx = (priceFeed && priceFeed.storeIndex && priceFeed.storeIndex[store]) || STORES[store].index;
   return Math.round(base * idx * 100) / 100;
+}
+
+// ---------- Specials ----------
+// priceFeed.specials: { id: [ { store, price, until: 'YYYY-MM-DD', from?, label? } ] }
+// price is for the same pack as the feed (packOf). Refreshed weekly; expired ones are ignored.
+const ymd = d => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+function specialFor(id, store, priceFeed, now = Date.now()) {
+  const all = priceFeed && priceFeed.specials && priceFeed.specials[id];
+  if (!Array.isArray(all)) return null;
+  const today = ymd(now);
+  let best = null;
+  for (const sp of all) {
+    if (!sp || sp.store !== store || !(Number(sp.price) > 0)) continue;
+    if ((sp.until && sp.until < today) || (sp.from && sp.from > today)) continue;
+    if (!best || Number(sp.price) < Number(best.price)) best = sp;
+  }
+  // A "special" dearer than the regular price is no special.
+  return best && Number(best.price) < regularPrice(id, store, priceFeed) ? best : null;
+}
+// Every special running today at one store, cheapest saving first.
+// Which stores this week's specials check could cover (the feed's specialsChecked), so
+// the app can say so plainly instead of implying one store is the only one with deals.
+function specialsCoverage(priceFeed) {
+  const c = (priceFeed && priceFeed.specialsChecked) || {};
+  return Object.keys(STORES).map(st => ({ store: st, checked: !!c[st] }));
+}
+function specialsNote(priceFeed) {
+  const cov = specialsCoverage(priceFeed), name = st => STORES[st].name.split(' /')[0];
+  const yes = cov.filter(c => c.checked).map(c => name(c.store)), no = cov.filter(c => !c.checked).map(c => name(c.store));
+  const join = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0];
+  const base = 'Stores are compared at regular prices; specials only lower your own store\'s total.';
+  if (!yes.length) return base;
+  return `This week's specials were checked at ${join(yes)}${no.length ? `, but couldn't be checked at ${join(no)}` : ''}. ${base}`;
+}
+function activeSpecials(store, priceFeed, now = Date.now()) {
+  if (!priceFeed || !priceFeed.specials) return [];
+  return Object.keys(priceFeed.specials).filter(id => INGREDIENTS[id]).map(id => {
+    const sp = specialFor(id, store, priceFeed, now);
+    if (!sp) return null;
+    const was = regularPrice(id, store, priceFeed);
+    return { id, name: ingredientLabel(id), price: Number(sp.price), was, saving: Math.round((was - sp.price) * 100) / 100, until: sp.until || null, label: sp.label || null };
+  }).filter(Boolean).sort((a, b) => b.saving - a.saving);
 }
 function packOf(id, priceFeed) {
   const feed = priceFeed && priceFeed.items && priceFeed.items[id];
@@ -679,19 +804,97 @@ function buildList(plan, settings, priceFeed, overrides) {
     const pack = packOf(id, priceFeed);
     const packs = Math.max(1, Math.ceil(qty / pack - 1e-9));
     const unitPrice = priceOf(id, s.store, priceFeed, overrides);
+    const own = overrides && overrides[id] != null && overrides[id] !== '';
+    const sp = own ? null : specialFor(id, s.store, priceFeed);
+    const spare = Math.max(0, packs * pack - qty);
     return {
       id, name: ing.name, aisle: ing.aisle, staple: ing.staple, have: owned.has(id), search: ing.search,
-      qty, unit: ing.unit, packs, unitPrice, cost: Math.round(packs * unitPrice * 100) / 100,
+      qty, unit: ing.unit, pack, packs, unitPrice, cost: Math.round(packs * unitPrice * 100) / 100,
+      special: sp ? { was: regularPrice(id, s.store, priceFeed), until: sp.until || null, label: sp.label || null } : null,
+      spare, spareShare: spare / (packs * pack), perishable: PERISHABLE.has(ing.aisle) && !KEEPS.has(id),
     };
   }).sort((a, b) => a.aisle.localeCompare(b.aisle) || a.name.localeCompare(b.name));
   // Staples are assumed in the cupboard unless counted; pantry items the household has are never bought.
   const counted = items.filter(i => !i.have && (s.includeStaples || !i.staple));
   const total = Math.round(counted.reduce((t, i) => t + i.cost, 0) * 100) / 100;
+  // Stores are compared at regular shelf prices, so a store whose specials we happen to
+  // know about never looks cheaper than one whose specials we couldn't check.
   const byStore = {};
   for (const st of Object.keys(STORES)) {
-    byStore[st] = Math.round(counted.reduce((t, i) => t + i.packs * priceOf(i.id, st, priceFeed, null), 0));
+    byStore[st] = Math.round(counted.reduce((t, i) => t + i.packs * regularPrice(i.id, st, priceFeed), 0));
   }
-  return { items, total, byStore };
+  // Fresh food bought but not used this week, in rand: what goes off if nothing else uses it.
+  const waste = Math.round(counted.filter(i => i.perishable).reduce((t, i) => t + (i.spare / i.pack) * i.unitPrice, 0) * 100) / 100;
+  const specials = counted.filter(i => i.special);
+  const specialSaving = Math.round(specials.reduce((t, i) => t + i.packs * (i.special.was - i.unitPrice), 0) * 100) / 100;
+  return { items, total, byStore, waste, specials: specials.length, specialSaving };
+}
+
+// Aisles whose food goes off within the week; the rest keeps for a month or more.
+const PERISHABLE = new Set(['Fruit & veg', 'Meat & fish', 'Dairy & eggs', 'Bakery']);
+const LONG_LIFE = new Set(['Pantry', 'Tins & jars', 'Frozen']);
+// Fresh food that keeps for weeks, so a part-used pack isn't wasted.
+const KEEPS = new Set(['butter', 'cheese', 'eggs', 'onion', 'potato', 'sweet_potato', 'garlic', 'apple', 'butternut', 'lemon', 'gem_squash']);
+
+// What a plate costs: the week's total over every adult-sized portion planned.
+function perPlate(list, plan, settings) {
+  const meals = plan.days.reduce((n, d) => n + ['breakfast', 'lunch', 'dinner'].filter(sl => d[sl]).length, 0);
+  const plates = meals * eaters(settings);
+  return plates ? Math.round(list.total / plates * 100) / 100 : 0;
+}
+
+// How much of a pack is left over, in words: "about 600 g", "3 of 7", "about half".
+function spareLabel(item) {
+  if (item.unit === 'g' || item.unit === 'ml') return `about ${formatQty({ qty: item.spare, unit: item.unit })}`;
+  if (item.pack > 1) return `${Math.floor(item.spare + 1e-9)} of ${item.pack * item.packs}`;
+  const f = item.spareShare;
+  return f >= 0.7 ? 'most of one' : f >= 0.4 ? 'about half of one' : 'a little';
+}
+
+// Fresh food that will be left over, and meals that would use it up.
+// Only leftovers worth R8 or more, and at least 40% of a pack, are flagged.
+function useItUp(list, plan, settings) {
+  const s = mergeSettings(settings);
+  const planned = new Set(plan.days.flatMap(d => [d.breakfast, d.lunch, d.dinner]).filter(Boolean));
+  return list.items.filter(i => i.perishable && !i.have && i.spareShare >= 0.4 && (i.spare / i.pack) * i.unitPrice >= 8)
+    .map(i => ({
+      id: i.id, name: ingredientLabel(i.id), left: spareLabel(i), value: Math.round((i.spare / i.pack) * i.unitPrice),
+      recipes: RECIPES.filter(r => !r.rescue && s.meals[r.meal] && r.ing[i.id] && !planned.has(r.id) && allowedRecipe(r, s.diets))
+        .sort((a, b) => b.ing[i.id] / (INGREDIENTS[i.id].unit === 'ea' ? 1 : 100) - a.ing[i.id] / (INGREDIENTS[i.id].unit === 'ea' ? 1 : 100))
+        .slice(0, 3).map(r => ({ id: r.id, name: r.name, meal: r.meal })),
+    }))
+    .sort((a, b) => b.value - a.value);
+}
+
+// ---------- Payday shop ----------
+// One big shop of long-life food for the month (bought once, in whole packs) plus a
+// small fresh shop each week. Cheaper than four weekly lists because packs get used up.
+function buildPaydayList(plan, settings, priceFeed, overrides, weeks = 4) {
+  const s = mergeSettings(settings);
+  const week = buildList(plan, s, priceFeed, overrides);
+  const bulk = [], fresh = [];
+  for (const i of week.items) {
+    if (i.have || (i.staple && !s.includeStaples)) continue;
+    if (LONG_LIFE.has(i.aisle)) {
+      const qty = i.qty * weeks, packs = Math.max(1, Math.ceil(qty / i.pack - 1e-9));
+      bulk.push({ ...i, qty, packs, cost: Math.round(packs * i.unitPrice * 100) / 100 });
+    } else fresh.push(i);
+  }
+  const sum = a => Math.round(a.reduce((t, i) => t + i.cost, 0) * 100) / 100;
+  const bulkTotal = sum(bulk), freshWeek = sum(fresh);
+  const monthTotal = Math.round((bulkTotal + freshWeek * weeks) * 100) / 100;
+  return { weeks, bulk, fresh, bulkTotal, freshWeek, monthTotal, weeklyWay: Math.round(week.total * weeks * 100) / 100,
+    saving: Math.max(0, Math.round((week.total * weeks - monthTotal) * 100) / 100) };
+}
+
+function paydayAsText(p, settings) {
+  const lines = [`Payday shop (${STORES[settings.store].name}) ~R${Math.round(p.bulkTotal)}, for ${p.weeks} weeks`];
+  let aisle = '';
+  for (const i of p.bulk) { if (i.aisle !== aisle) { aisle = i.aisle; lines.push('', aisle.toUpperCase()); } lines.push(`- ${i.name} x${i.packs}  (R${i.cost.toFixed(2)})`); }
+  lines.push('', `Weekly fresh shop ~R${Math.round(p.freshWeek)}`);
+  aisle = '';
+  for (const i of p.fresh) { if (i.aisle !== aisle) { aisle = i.aisle; lines.push('', aisle.toUpperCase()); } lines.push(`- ${i.name} x${i.packs}  (R${i.cost.toFixed(2)})`); }
+  return lines.join('\n');
 }
 
 function formatQty(item) {
@@ -707,7 +910,7 @@ function listAsText(list, settings) {
   for (const i of list.items) {
     if ((!settings.includeStaples && i.staple) || i.have) continue;
     if (i.aisle !== aisle) { aisle = i.aisle; lines.push('', aisle.toUpperCase()); }
-    lines.push(`- ${i.name} x${i.packs}  (R${i.cost.toFixed(2)})`);
+    lines.push(`- ${i.name} x${i.packs}  (R${i.cost.toFixed(2)})${i.special ? '  SPECIAL' : ''}`);
   }
   const st = list.items.filter(i => i.staple && !settings.includeStaples);
   if (st.length) lines.push('', 'CHECK PANTRY', ...st.map(i => `- ${i.name}`));
@@ -748,7 +951,20 @@ function snackCandidates(settings) {
   return SNACKS.filter(sn => allowedRecipe(sn, settings.diets));
 }
 
+// Lunches marked as leftovers always carry the previous night's dinner.
+const LEFTOVER = '@leftover';
+function syncLeftovers(plan, settings) {
+  plan.days.forEach((day, d) => {
+    if (!day.leftover) return;
+    const prev = d > 0 && plan.days[d - 1].dinner;
+    if (prev && settings.leftovers && settings.meals.lunch && settings.meals.dinner) day.lunch = prev;
+    else { delete day.leftover; if (day.lunch && recipeById(day.lunch) && recipeById(day.lunch).meal !== 'lunch') day.lunch = null; }
+  });
+}
+function isLeftover(plan, dayIdx) { return !!(plan.days[dayIdx] && plan.days[dayIdx].leftover); }
+
 function addSnacks(plan, settings, targets) {
+  syncLeftovers(plan, settings);
   const opts = snackCandidates(settings).map(sn => ({ sn, n: recipeNutrition(sn) }))
     .sort((a, b) => b.n.protein - a.n.protein);
   plan.days.forEach((day, di) => {
@@ -772,8 +988,17 @@ function evaluate(plan, settings, priceFeed, overrides, targets, opts) {
   const list = buildList(plan, settings, priceFeed, overrides);
   let score = 0;
   const counts = {};
-  for (const d of plan.days) for (const sl of ['breakfast', 'lunch', 'dinner']) if (d[sl]) counts[d[sl]] = (counts[d[sl]] || 0) + 1;
+  for (const d of plan.days) for (const sl of ['breakfast', 'lunch', 'dinner']) if (d[sl] && !(sl === 'lunch' && d.leftover)) counts[d[sl]] = (counts[d[sl]] || 0) + 1;
   for (const c of Object.values(counts)) score -= (c - 1) * (c - 1) * 30; // repeats
+  // Leftover lunches mean one less meal to cook; worth a little, not at any price.
+  if (settings.leftovers) score += plan.days.filter(d => d.leftover).length * 30;
+  // Fresh food bought and not used is money in the bin.
+  score -= list.waste * 0.5;
+  // Using up the pantry: every meal that cooks with something already in the kitchen counts.
+  if (settings.useUpPantry && settings.pantry.length) {
+    const owned = new Set(settings.pantry);
+    for (const d of plan.days) for (const sl of ['breakfast', 'lunch', 'dinner']) { const r = d[sl] && recipeById(d[sl]); if (r) for (const id of Object.keys(r.ing)) if (owned.has(id)) score += 8; }
+  }
   // Favourites come up more often (repeats are still limited by the penalty above).
   if (settings.favourites && settings.favourites.length) { const fav = new Set(settings.favourites); for (const id of Object.keys(counts)) if (fav.has(id)) score += FAVOURITE_BONUS * Math.min(counts[id], 2); }
   if (kidCount(settings) > 0) for (const d of plan.days) for (const sl of ['breakfast', 'lunch', 'dinner']) if (d[sl] && KID_FRIENDLY.has(d[sl])) score += 25;
@@ -826,8 +1051,10 @@ function generatePlan(settings, priceFeed, overrides, opts = {}) {
     const plan = { days: DAYS.map(() => ({ breakfast: null, lunch: null, dinner: null, snacks: [] })) };
     for (let d = 0; d < 7; d++) for (const m of slots) {
       const key = `${d}:${m}`;
+      if (locked[key] === LEFTOVER) { plan.days[d].leftover = true; continue; }
       if (locked[key]) { plan.days[d][m] = locked[key]; continue; }
       const pool = pools[m];
+      if (m === 'lunch' && d > 0 && canLeftover(s) && rand() < 0.4) { plan.days[d].leftover = true; continue; }
       if (!pool.length) continue;
       // Breakfast repeats are fine; bias toward reusing ingredients already chosen.
       plan.days[d][m] = pool[Math.floor(rand() * pool.length)].id;
@@ -840,10 +1067,12 @@ function generatePlan(settings, priceFeed, overrides, opts = {}) {
   for (let pass = 0; pass < 2; pass++) {
     for (let d = 0; d < 7; d++) for (const m of slots) {
       if (locked[`${d}:${m}`]) continue;
-      for (const r of pools[m]) {
-        if (r.id === best.plan.days[d][m]) continue;
+      const options = m === 'lunch' && d > 0 && canLeftover(s) && !best.plan.days[d].leftover ? [{ id: LEFTOVER }, ...pools[m]] : pools[m];
+      for (const r of options) {
+        if (r.id === best.plan.days[d][m] && !best.plan.days[d].leftover) continue;
         const trial = JSON.parse(JSON.stringify(best.plan));
-        trial.days[d][m] = r.id;
+        if (r.id === LEFTOVER) trial.days[d].leftover = true;
+        else { trial.days[d][m] = r.id; if (m === 'lunch') delete trial.days[d].leftover; }
         addSnacks(trial, s, targets);
         const ev = evaluate(trial, s, priceFeed, overrides, targets, opts);
         if (ev.score > best.score) best = { plan: trial, ...ev };
@@ -870,19 +1099,27 @@ function planTargets(settings, cycle) {
 function alternatives(plan, dayIdx, slot, settings, priceFeed, overrides, cycle) {
   const s = mergeSettings(settings);
   const targets = planTargets(s, cycle);
-  return candidates(slot, s).filter(r => r.id !== plan.days[dayIdx][slot]).map(r => {
-    const trial = JSON.parse(JSON.stringify(plan));
-    trial.days[dayIdx][slot] = r.id;
-    addSnacks(trial, s, targets);
+  const day = plan.days[dayIdx];
+  const out = candidates(slot, s).filter(r => r.id !== day[slot] || (slot === 'lunch' && day.leftover)).map(r => {
+    const trial = applySwap(plan, dayIdx, slot, r.id, s, cycle);
     const list = buildList(trial, s, priceFeed, overrides);
     return { recipe: r, total: list.total, nutrition: recipeNutrition(r), favourite: isFavourite(s, r.id) };
   }).sort((a, b) => (b.favourite - a.favourite) || (a.total - b.total));
+  // Last night's dinner, eaten again, is always an option for lunch.
+  const prev = dayIdx > 0 && plan.days[dayIdx - 1].dinner && recipeById(plan.days[dayIdx - 1].dinner);
+  if (slot === 'lunch' && prev && canLeftover(s) && !day.leftover) {
+    const trial = applySwap(plan, dayIdx, slot, LEFTOVER, s, cycle);
+    out.unshift({ leftover: true, recipe: prev, total: buildList(trial, s, priceFeed, overrides).total, nutrition: recipeNutrition(prev), favourite: false });
+  }
+  return out;
 }
 
+const canLeftover = s => s.leftovers && s.meals.lunch && s.meals.dinner;
 function applySwap(plan, dayIdx, slot, recipeId, settings, cycle) {
   const s = mergeSettings(settings);
   const trial = JSON.parse(JSON.stringify(plan));
-  trial.days[dayIdx][slot] = recipeId;
+  if (recipeId === LEFTOVER) { if (dayIdx > 0 && slot === 'lunch') trial.days[dayIdx].leftover = true; }
+  else { trial.days[dayIdx][slot] = recipeId; if (slot === 'lunch') delete trial.days[dayIdx].leftover; }
   addSnacks(trial, s, planTargets(s, cycle));
   return trial;
 }
@@ -890,7 +1127,7 @@ function applySwap(plan, dayIdx, slot, recipeId, settings, cycle) {
 // What feeds the planner (store choice excluded: it only changes prices, not meals).
 function planInputsKey(settings, overrides) {
   // Store and favourites don't re-plan the current week; favourites shape the next plan.
-  const { store, favourites, pantry, ...rest } = mergeSettings(settings);
+  const { store, favourites, pantry, sharePrices, ...rest } = mergeSettings(settings);
   // The pantry only shapes the plan when the household asks Tafel to use it up.
   return JSON.stringify([rest, rest.useUpPantry ? [...pantry].sort() : null, overrides || {}]);
 }
@@ -901,6 +1138,7 @@ function validLocks(locked, settings) {
   const out = {};
   for (const [k, id] of Object.entries(locked || {})) {
     const [, slot] = k.split(':');
+    if (id === LEFTOVER) { if (slot === 'lunch' && canLeftover(s)) out[k] = id; continue; }
     const r = recipeById(id);
     if (r && s.meals[slot] && allowedRecipe(r, s.diets)) out[k] = id;
   }
@@ -1009,6 +1247,84 @@ function cookFromPantry(have, settings, priceFeed, overrides, maxMins) {
 function placeRecipe(plan, dayIdx, recipeId, settings, cycle) {
   const r = recipeById(recipeId);
   return applySwap(plan, dayIdx, r.meal, recipeId, settings, cycle);
+}
+
+// ---------- Sharing a week ----------
+// A plan travels as a short code in a link: 4 characters per meal, from a hash of the
+// recipe id (so adding recipes never breaks old links). '____' is no meal, '----' leftovers.
+const SHARE_SLOTS = ['breakfast', 'lunch', 'dinner'];
+function shortCode(id) {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) { h ^= id.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  return (h % 1679616).toString(36).padStart(4, '0');
+}
+let codeIndex = null;
+function recipeByCode(c) {
+  if (!codeIndex) codeIndex = Object.fromEntries(RECIPES.map(r => [shortCode(r.id), r.id]));
+  return codeIndex[c] || null;
+}
+function encodePlan(plan) {
+  return '1' + plan.days.map(d => SHARE_SLOTS.map(sl => sl === 'lunch' && d.leftover ? '----' : d[sl] ? shortCode(d[sl]) : '____').join('')).join('');
+}
+// The receiver's own household, diet and training apply: meals that break their diet are dropped.
+function decodePlan(code, settings, cycle) {
+  const s = mergeSettings(settings);
+  const c = String(code || '').trim();
+  if (c[0] !== '1' || c.length !== 1 + 7 * 12) return null;
+  const plan = { days: DAYS.map(() => ({ breakfast: null, lunch: null, dinner: null, snacks: [] })) };
+  let found = 0;
+  for (let d = 0; d < 7; d++) SHARE_SLOTS.forEach((sl, k) => {
+    const part = c.substr(1 + d * 12 + k * 4, 4);
+    if (part === '----' && sl === 'lunch') { plan.days[d].leftover = true; found++; return; }
+    const id = part === '____' ? null : recipeByCode(part);
+    const r = id && recipeById(id);
+    if (r && r.meal === sl && s.meals[sl] && allowedRecipe(r, s.diets)) { plan.days[d][sl] = id; found++; }
+  });
+  if (!found) return null;
+  const leftovers = plan.days.some(d => d.leftover);
+  addSnacks(plan, leftovers ? { ...s, leftovers: true } : s, planTargets(s, cycle));
+  plan.createdAt = new Date().toISOString();
+  plan.shared = true;
+  return plan;
+}
+function shareText(list, plan, settings, url) {
+  const s = mergeSettings(settings);
+  const meals = plan.days.reduce((n, d) => n + SHARE_SLOTS.filter(sl => d[sl]).length, 0);
+  const plate = perPlate(list, plan, s);
+  const dinners = plan.days.map(d => d.dinner && recipeById(d.dinner)).filter(Boolean).slice(0, 3).map(r => r.name.toLowerCase());
+  return `Our week on Tafel: ${meals} meals for ${householdLabel(s).replace(/^1 adult$/, 'one')}, about R${Math.round(list.total)} at ${STORES[s.store].name.split(' /')[0]} (R${Math.round(plate)} a plate).`
+    + (dinners.length ? ` Dinners include ${dinners.join(', ')}.` : '') + `\nSee the whole week and plan yours: ${url}`;
+}
+
+// ---------- Weekly reminder ----------
+// A repeating Sunday-afternoon calendar event, so planning becomes a habit.
+// Works on any phone through Google Calendar, or as an .ics file for Apple and Outlook.
+function nextSunday(now = Date.now()) {
+  const d = new Date(now); d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() + ((7 - d.getDay()) % 7 || 7));
+  return d;
+}
+const icsDate = (d, hh, mm) => `${ymd(d).replace(/-/g, '')}T${String(hh).padStart(2, '0')}${String(mm).padStart(2, '0')}00`;
+const REMINDER = { title: 'Plan next week on Tafel', hour: 16, minute: 0 };
+function reminderCalendarUrl(appUrl, now = Date.now()) {
+  const d = nextSunday(now);
+  const q = new URLSearchParams({
+    action: 'TEMPLATE', text: REMINDER.title,
+    details: `Five minutes to plan next week's meals and shopping list: ${appUrl}`,
+    dates: `${icsDate(d, REMINDER.hour, REMINDER.minute)}/${icsDate(d, REMINDER.hour, REMINDER.minute + 15)}`,
+    ctz: 'Africa/Johannesburg', recur: 'RRULE:FREQ=WEEKLY;BYDAY=SU',
+  });
+  return `https://calendar.google.com/calendar/render?${q}`;
+}
+function reminderICS(appUrl, now = Date.now()) {
+  const d = nextSunday(now);
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Tafel//Weekly reminder//EN', 'BEGIN:VEVENT',
+    `UID:tafel-weekly-${ymd(now)}@tafel`, `DTSTAMP:${icsDate(new Date(now), 0, 0)}Z`,
+    `DTSTART;TZID=Africa/Johannesburg:${icsDate(d, REMINDER.hour, REMINDER.minute)}`,
+    `DTEND;TZID=Africa/Johannesburg:${icsDate(d, REMINDER.hour, REMINDER.minute + 15)}`,
+    'RRULE:FREQ=WEEKLY;BYDAY=SU', `SUMMARY:${REMINDER.title}`, `DESCRIPTION:Five minutes to plan next week's meals: ${appUrl}`,
+    `URL:${appUrl}`, 'BEGIN:VALARM', 'TRIGGER:PT0M', 'ACTION:DISPLAY', `DESCRIPTION:${REMINDER.title}`, 'END:VALARM',
+    'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
 }
 
 
