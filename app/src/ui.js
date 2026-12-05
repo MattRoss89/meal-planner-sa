@@ -26,6 +26,27 @@ export const FONTS = {
   body: f('HankenGrotesk_400Regular'), medium: f('HankenGrotesk_400Regular'), semi: f('HankenGrotesk_500Medium'), bold: f('HankenGrotesk_500Medium'),
   slip: f('HankenGrotesk_400Regular'), slipSemi: f('HankenGrotesk_500Medium'),
 };
+// Itafele (township edition): option C's colours. Deep green, sunshine yellow, coral; bold type.
+const C_FONTS = Platform.OS === 'web'
+  ? { display: "'Bricolage Grotesque', 'Arial Black', Helvetica, sans-serif", body: 'Inter, Helvetica, Arial, sans-serif' }
+  : { display: undefined, body: undefined };
+export const ITAFELE_FONTS = {
+  display: C_FONTS.display, displayHeavy: C_FONTS.display, body: C_FONTS.body, medium: C_FONTS.body, semi: C_FONTS.body, bold: C_FONTS.body, slip: C_FONTS.body, slipSemi: C_FONTS.body,
+};
+const C_WEIGHTS = { display: '800', displayHeavy: '800', semi: '600', bold: '700', slipSemi: '600' };
+export const ITAFELE_LIGHT = {
+  ...LIGHT, bg: '#fffdf5', surface: '#fffdf5', sunk: '#f4efdc', ink: '#141414', muted: '#4f4a3f', line: '#e6dfc8', rule: '#141414', control: '#8a8577',
+  accent: '#0b6e4f', accentInk: '#ffffff', accentSoft: '#ffe9a8', primary: '#0b6e4f', primaryInk: '#ffffff', meter: '#0b6e4f',
+  train: '#a3471f', trainSoft: '#ffd3c8', bad: '#b3261e', badSoft: '#ffd3c8', card: '#ffffff', faint: '#f1ecdb', oil: '#0b6e4f',
+  fonts: ITAFELE_FONTS, weights: C_WEIGHTS, edition: 'itafele',
+};
+export const ITAFELE_DARK = {
+  ...DARK, bg: '#141414', surface: '#141414', sunk: '#1f1f1f', ink: '#fffdf5', muted: '#c9c2ad', line: '#33302a', rule: '#fffdf5', control: '#8a8577',
+  accent: '#ffc93c', accentInk: '#141414', accentSoft: '#3a3115', primary: '#ffc93c', primaryInk: '#141414', meter: '#ffc93c',
+  train: '#ff8a6b', trainSoft: '#3a2019', bad: '#ff8a6b', badSoft: '#3a2019', card: '#1f1f1f', faint: '#2a2824', oil: '#ffc93c',
+  fonts: ITAFELE_FONTS, weights: C_WEIGHTS, edition: 'itafele',
+};
+
 export const ThemeCtx = React.createContext(LIGHT);
 export const useT = () => React.useContext(ThemeCtx);
 
@@ -65,7 +86,8 @@ export function Icon({ name, size = 20, color, filled }) {
 
 export function T({ children, style, muted, size = 15, font = 'body', color, ...p }) {
   const t = useT();
-  return <Text {...p} style={[{ color: color || (muted ? t.muted : t.ink), fontSize: size, fontFamily: FONTS[font] }, style]}>{children}</Text>;
+  const w = t.weights && t.weights[font];
+  return <Text {...p} style={[{ color: color || (muted ? t.muted : t.ink), fontSize: size, fontFamily: (t.fonts || FONTS)[font] }, w ? { fontWeight: w } : null, style]}>{children}</Text>;
 }
 // Serif for headlines and big figures, matching the Tafel website.
 export function H({ children, size = 18, style, heavy }) {
@@ -84,9 +106,9 @@ export function Btn({ title, icon, onPress, kind = 'default', style }) {
   if (!primary) return <TouchableOpacity accessibilityRole="button" onPress={onPress} style={[{ paddingVertical: 12, minHeight: 44, justifyContent: 'center' }, style]}>
     <T color={fg} style={{ textDecorationLine: 'underline' }}>{title}</T></TouchableOpacity>;
   return <TouchableOpacity accessibilityRole="button" onPress={onPress} style={[{
-    alignItems: 'center', justifyContent: 'center', paddingVertical: 14, paddingHorizontal: 22, backgroundColor: t.ink, minHeight: 48,
+    alignItems: 'center', justifyContent: 'center', paddingVertical: 14, paddingHorizontal: 22, backgroundColor: t.primary || t.ink, minHeight: 48,
   }, style]}>
-    <T font="semi" size={11.5} color={t.bg} style={{ letterSpacing: 1.8, textTransform: 'uppercase' }}>{title}</T>
+    <T font="semi" size={11.5} color={t.primaryInk || t.bg} style={{ letterSpacing: 1.8, textTransform: 'uppercase' }}>{title}</T>
   </TouchableOpacity>;
 }
 
@@ -101,7 +123,7 @@ export function IconBtn({ name, label, onPress, on, color }) {
 // A small label: 'sage' for good news (specials), 'line' for plain facts (dates).
 export function Tag({ label, tone = 'line', onPress }) {
   const t = useT();
-  const body = <T size={12.5} color={tone === 'sage' ? (t === DARK ? t.ink : '#3d4433') : t.muted}>{label}</T>;
+  const body = <T size={12.5} color={tone === 'sage' ? (t === LIGHT ? '#3d4433' : t.ink) : t.muted}>{label}</T>;
   const st = { paddingVertical: 5, paddingHorizontal: 10, backgroundColor: tone === 'sage' ? t.accentSoft : 'transparent', borderWidth: tone === 'sage' ? 0 : 1, borderColor: t.line };
   return onPress ? <TouchableOpacity accessibilityRole="button" onPress={onPress} style={st}>{body}</TouchableOpacity> : <View style={st}>{body}</View>;
 }
@@ -140,14 +162,14 @@ export function NumInput({ value, onChange, placeholder, prefix, align }) {
     {prefix && <T muted font="semi" style={{ marginRight: 4 }}>{prefix}</T>}
     <TextInput keyboardType="decimal-pad" value={v} placeholder={placeholder} placeholderTextColor={t.muted}
       onChangeText={setV} onEndEditing={commit} onBlur={commit} returnKeyType="done"
-      style={{ flex: 1, paddingVertical: 8, color: t.ink, fontFamily: FONTS.body, fontSize: 17, textAlign: align || 'left' }} />
+      style={{ flex: 1, paddingVertical: 8, color: t.ink, fontFamily: (t.fonts || FONTS).body, fontSize: 17, textAlign: align || 'left' }} />
   </View>;
 }
 
 export function Meter({ value, max, over, height = 6, color }) {
   const t = useT();
   return <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: Math.round(max), now: Math.round(value) }} style={{ height, backgroundColor: t.line }}>
-    <View style={{ width: Math.min(100, (value / max) * 100) + '%', height, backgroundColor: color || (over ? t.bad : t.ink) }} />
+    <View style={{ width: Math.min(100, (value / max) * 100) + '%', height, backgroundColor: color || (over ? t.bad : (t.meter || t.ink)) }} />
   </View>;
 }
 

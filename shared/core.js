@@ -12,7 +12,37 @@ export const STORES = {
   pnp:        { name: 'Pick n Pay / asap!', index: 0.98, search: q => `https://www.pnp.co.za/search/${encodeURIComponent(q)}` },
   spar:       { name: 'Spar',         index: 0.98, search: q => `https://www.spar.co.za/search?q=${encodeURIComponent(q)}` },
   woolworths: { name: 'Woolworths / Dash', index: 1.12, search: q => `https://www.woolworths.co.za/cat?Ntt=${encodeURIComponent(q)}` },
+  // Township shops (Itafele). No published price comparison exists for these yet, so they have no
+  // index: totals use Shoprite's estimates until the household types in what they pay.
+  usave:      { name: 'Usave', index: null, search: null },
+  boxer:      { name: 'Boxer', index: null, search: null },
+  spaza:      { name: 'Spaza shop', index: null, search: null },
 };
+
+// ---------- Editions ----------
+// Tafel is the original planner. Itafele (isiXhosa for "table", spelt as it sounds) is the township
+// edition: the same planner with its own recipes and township shops.
+export const EDITIONS = {
+  tafel:   { name: 'Tafel',   stores: ['shoprite', 'checkers', 'pnp', 'spar', 'woolworths'], defaultStore: 'checkers' },
+  itafele: { name: 'Itafele', stores: ['shoprite', 'usave', 'boxer', 'spaza'], defaultStore: 'shoprite' },
+};
+export const editionOf = s => EDITIONS[s && s.edition] ? s.edition : 'tafel';
+// A shop whose prices we can estimate (from the feed's or the built-in store index).
+export function hasPriceEstimate(store, priceFeed) {
+  return !!((priceFeed && priceFeed.storeIndex && priceFeed.storeIndex[store]) || (STORES[store] && STORES[store].index));
+}
+// Existing recipes that also suit Itafele; Itafele-only recipes carry ed: 'itafele'.
+export const ITAFELE_FIT = new Set(['b_maize_porridge', 'b_umphokoqo', 'b_pap_pb_banana', 'b_pb_toast', 'b_vegan_oats', 'b_oats_banana', 'b_eggs_toast', 'b_tomato_smoor_eggs', 'b_morogo_eggs_pap', 'b_beans_toast', 'b_chakalaka_eggs', 'b_roosterkoek_eggs',  'l_chakalaka_bread', 'l_pilchards_toast', 'l_morogo_pap', 'l_sheba_pap', 'l_pilchards_pap', 'l_bean_chakalaka_pap', 'l_chip_roll', 'l_boerewors_rolls', 'l_sousboontjies', 'l_livers_toast', 'l_bean_soup', 'l_kerrie_eiers',  'd_wors_pap', 'd_samp_beans', 'd_umngqusho_beef', 'd_umngqusho_butternut', 'd_livers_pap', 'd_creamy_livers', 'd_chakalaka_mince_pap', 'd_kerrie_mince', 'd_soya_kerrie_mince', 'd_bean_curry', 'd_durban_bean_curry', 'd_chicken_curry', 'd_chicken_rice', 'd_beef_stew', 'd_cabbage_bean_stew', 'd_braai_chicken_sheba', 'd_vetkoek_mince', 'd_bunny_chow', 'd_chicken_bunny', 'd_pilchard_curry', 'd_fishcakes', 'd_mince_cabbage', 'd_chakalaka_chicken', 'd_wors_chakalaka_cabbage', 'd_chicken_casserole']);
+export function inEdition(r, edition) {
+  return edition === 'itafele' ? (r.ed === 'itafele' || ITAFELE_FIT.has(r.id)) : r.ed !== 'itafele';
+}
+// Switch edition, swapping to the shop last used in the other one.
+export function switchEdition(settings, edition) {
+  const s = mergeSettings(settings), from = editionOf(s);
+  if (!EDITIONS[edition] || edition === from) return s;
+  const storeBy = { ...(s.storeBy || {}), [from]: s.store };
+  return mergeSettings({ ...s, edition, storeBy, store: storeBy[edition] || EDITIONS[edition].defaultStore });
+}
 // How the store comparison is worked out, for the small print under prices.
 export const PRICE_NOTE = 'Base prices are regular Checkers shelf prices. Other stores are estimated from published basket comparisons (Pick n Pay and Woolworths, November 2026; Shoprite and Spar, August 2025), so regional prices will differ.';
 
@@ -93,12 +123,25 @@ export const INGREDIENTS = {
   cinnamon:     I('Ground cinnamon', 50, 'g', 29.99, 'Pantry', '', 4, 250, 'ground cinnamon', true),
   yeast:        I('Instant dry yeast (5 x 10 g)', 50, 'g', 24.99, 'Pantry', '', 40, 325, 'instant dry yeast', true),
   baking_powder:I('Baking powder', 200, 'g', 29.99, 'Pantry', '', 0, 50, 'baking powder', true),
+  // Itafele (township edition) ingredients: regular Shoprite shelf estimates.
+  amasi:        I('Amasi (2 L)', 2000, 'ml', 44.99, 'Dairy & eggs', 'd', 3.3, 65, 'amasi maas 2l'),
+  chicken_feet: I('Chicken feet (1 kg, frozen)', 1000, 'g', 39.99, 'Meat & fish', 'c', 19, 215, 'chicken feet'),
+  tripe:        I('Mogodu, cleaned tripe (1 kg)', 1000, 'g', 69.99, 'Meat & fish', 'm', 12, 85, 'beef tripe mogodu'),
+  polony:       I('Polony (1 kg)', 1000, 'g', 46.99, 'Meat & fish', 'mpcg', 11, 230, 'polony 1kg'),
+  russians:     I('Russian sausages (1 kg)', 1000, 'g', 74.99, 'Meat & fish', 'mpcg', 12, 280, 'russians 1kg'),
+  atchar:       I('Mango atchar (400 g)', 400, 'g', 29.99, 'Tins & jars', '', 1, 200, 'mango atchar'),
+  mabele:       I('Mabele sorghum meal (1 kg)', 1000, 'g', 26.99, 'Pantry', '', 10, 340, 'mabele sorghum meal'),
+  white_bread:  I('White bread loaf (~20 slices)', 20, 'ea', 17.99, 'Bakery', 'g', 2.5, 75, 'white bread 700g'),
+  margarine:    I('Margarine (500 g)', 500, 'g', 42.99, 'Dairy & eggs', 'd', 0.2, 540, 'margarine 500g'),
+  soup_bones:   I('Beef soup bones', 1000, 'g', 64.99, 'Meat & fish', 'm', 12, 170, 'beef soup bones'),
+  soup_powder:  I('Packet soup mix (50 g)', 50, 'g', 10.99, 'Pantry', 'g', 8, 330, 'brown onion soup powder', true),
+  chicken_gizzards: I('Chicken gizzards', 1000, 'g', 54.99, 'Meat & fish', 'c', 18, 95, 'chicken gizzards'),
 };
 
 // Iron in mg per 100 g/ml (or per item for 'ea'), and ingredients that supply vitamin C,
 // which helps the body absorb iron from plant foods. Approximate values; SA maize meal and
 // bread flour are iron-fortified.
-const IRON = {"onion": 0.2, "tomato": 0.3, "potato": 0.8, "sweet_potato": 0.6, "carrot": 0.3, "cabbage": 4.7, "spinach": 2.7, "butternut": 8.4, "green_pepper": 0.4, "garlic": 0.5, "banana": 0.3, "apple": 0.2, "avocado": 1.1, "mushrooms": 0.5, "broccoli": 2.9, "chicken_pieces": 0.9, "chicken_breast": 0.7, "mince": 2.6, "boerewors": 2.0, "beef_stew": 2.6, "pork_chops": 0.8, "hake": 0.5, "tuna": 1.6, "pilchards": 8.0, "eggs": 0.9, "milk": 0.03, "cheese": 0.2, "butter": 0, "yoghurt": 0.1, "bread": 0.8, "wraps": 1.5, "rice": 0.8, "maize_meal": 3.8, "pasta": 1.3, "oats": 4.3, "samp": 3.0, "lentils": 7.5, "soya": 9.0, "baked_beans": 6.0, "chakalaka": 3.0, "chickpeas": 7.0, "tomato_can": 1.3, "coconut_milk": 6.6, "peanut_butter": 1.9, "frozen_veg": 0.8, "frozen_peas": 1.5, "mayo": 0.3, "oil": 0, "flour": 1.2, "stock": 0, "curry": 0, "soy_sauce": 2.0, "peri": 0, "chicken_livers": 9.0, "bacon": 0.6, "sweetcorn": 1.2, "gem_squash": 0.6, "lemon": 0.3, "passata": 0.6, "lamb": 1.6, "sugar_beans": 5.0, "creamed_corn": 1.6, "rolls": 1.0, "masala": 0, "sugar": 0, "vinegar": 0, "cinnamon": 8.0, "yeast": 2.2, "baking_powder": 0};
+const IRON = {"onion": 0.2, "tomato": 0.3, "potato": 0.8, "sweet_potato": 0.6, "carrot": 0.3, "cabbage": 4.7, "spinach": 2.7, "butternut": 8.4, "green_pepper": 0.4, "garlic": 0.5, "banana": 0.3, "apple": 0.2, "avocado": 1.1, "mushrooms": 0.5, "broccoli": 2.9, "chicken_pieces": 0.9, "chicken_breast": 0.7, "mince": 2.6, "boerewors": 2.0, "beef_stew": 2.6, "pork_chops": 0.8, "hake": 0.5, "tuna": 1.6, "pilchards": 8.0, "eggs": 0.9, "milk": 0.03, "cheese": 0.2, "butter": 0, "yoghurt": 0.1, "bread": 0.8, "wraps": 1.5, "rice": 0.8, "maize_meal": 3.8, "pasta": 1.3, "oats": 4.3, "samp": 3.0, "lentils": 7.5, "soya": 9.0, "baked_beans": 6.0, "chakalaka": 3.0, "chickpeas": 7.0, "tomato_can": 1.3, "coconut_milk": 6.6, "peanut_butter": 1.9, "frozen_veg": 0.8, "frozen_peas": 1.5, "mayo": 0.3, "oil": 0, "flour": 1.2, "stock": 0, "curry": 0, "soy_sauce": 2.0, "peri": 0, "chicken_livers": 9.0, "bacon": 0.6, "sweetcorn": 1.2, "gem_squash": 0.6, "lemon": 0.3, "passata": 0.6, "lamb": 1.6, "sugar_beans": 5.0, "creamed_corn": 1.6, "rolls": 1.0, "masala": 0, "sugar": 0, "vinegar": 0, "cinnamon": 8.0, "yeast": 2.2, "baking_powder": 0, "amasi": 0.05, "chicken_feet": 0.9, "tripe": 0.6, "polony": 1.0, "russians": 1.0, "atchar": 0.5, "mabele": 3.4, "white_bread": 0.7, "margarine": 0, "soup_bones": 1.2, "soup_powder": 1.5, "chicken_gizzards": 2.5};
 const VIT_C = new Set(["tomato", "green_pepper", "broccoli", "cabbage", "spinach", "potato", "sweet_potato", "tomato_can", "chakalaka", "butternut", "frozen_peas", "frozen_veg", "lemon", "gem_squash", "passata"]);
 for (const [id, ing] of Object.entries(INGREDIENTS)) { ing.iron = IRON[id] || 0; ing.vitC = VIT_C.has(id); }
 
@@ -106,6 +149,8 @@ for (const [id, ing] of Object.entries(INGREDIENTS)) { ing.iron = IRON[id] || 0;
 // qty is for 4 servings. lc = low-carb friendly.
 const R = (id, name, meal, mins, ing, steps, lc = false) => ({ id, name, meal, mins, ing, steps, lc });
 // Pantry rescues: meals from two or three basics. Offered in the Cook tab, never planned into a week.
+// Itafele-only recipes: everyday township home cooking, offered only in that edition.
+const RI = (id, name, meal, mins, ing, steps, lc = false) => ({ ...R(id, name, meal, mins, ing, steps, lc), ed: 'itafele' });
 const RESCUE = (id, name, meal, mins, ing, steps) => ({ ...R(id, name, meal, mins, ing, steps), rescue: true });
 
 export const RECIPES = [
@@ -243,6 +288,50 @@ export const RECIPES = [
   R('d_chakalaka_mince_pap', 'Chakalaka mince & pap', 'dinner', 30, { mince: 500, chakalaka: 2, onion: 100, maize_meal: 350 }, ['Cook stiff pap with the maize meal and about 900 ml water.', 'Brown the mince with the onion.', 'Stir in the chakalaka and simmer 10 min; serve with the pap.']),
   R('d_soya_kerrie_mince', 'Soya kerrie-mince & rice', 'dinner', 35, { soya: 200, onion: 150, potato: 300, carrot: 150, curry: 15, tomato_can: 1, frozen_peas: 150, rice: 300, oil: 20 }, ['Fry the onion with the curry powder.', 'Add the soya mince, diced potato and carrot, tomatoes and 500 ml water; simmer 20 min.', 'Add the peas for the last 5 min and serve with rice.']),
   R('d_durban_lamb_curry', 'Durban lamb curry & rice', 'dinner', 100, { lamb: 700, potato: 400, onion: 200, tomato: 300, masala: 20, garlic: 0.5, rice: 250, oil: 20 }, ['Fry the onion and garlic with the masala, then brown the lamb.', 'Add the chopped tomato and 300 ml water; cover and simmer 1 h.', 'Add the potato and simmer 25 min more; serve with rice.']),
+  // ---- Itafele (township edition) ----
+  // Breakfast (Itafile)
+  RI('b_i_mabele', 'Mabele (sorghum) porridge with milk', 'breakfast', 20, { mabele: 300, milk: 400, sugar: 40 }, ['Mix the mabele with 300 ml cold water into a paste.', 'Stir it into 900 ml boiling salted water and simmer 15 min, stirring often.', 'Serve with warm milk and sugar.']),
+  RI('b_i_ting', 'Ting (sour sorghum porridge)', 'breakfast', 25, { mabele: 300, sugar: 30 }, ['The night before, mix the mabele with 500 ml lukewarm water, cover and leave in a warm place to sour.', 'In the morning stir the soured mix into 800 ml boiling water and simmer 15 min, stirring often.', 'Serve warm with a little sugar.']),
+  RI('b_i_ilambazi', 'Ilambazi (soft pap) with sugar', 'breakfast', 15, { maize_meal: 320, sugar: 40 }, ['Mix the maize meal with 300 ml cold water into a paste.', 'Stir it into 1.2 L boiling salted water and simmer 10 min, stirring so it stays smooth.', 'Serve with sugar (and milk if you have it).']),
+  RI('b_i_eggs_polony', 'Fried eggs, polony & bread', 'breakfast', 15, { eggs: 6, polony: 200, white_bread: 8, margarine: 30, tomato: 200 }, ['Fry the polony slices in a dry pan until the edges curl.', 'Fry the eggs in the same pan.', 'Serve with buttered bread and sliced tomato.']),
+  RI('b_i_egg_tomato_bread', 'Egg & tomato with bread', 'breakfast', 15, { eggs: 6, tomato: 300, onion: 100, oil: 10, white_bread: 8, margarine: 30 }, ['Fry the onion in oil until soft, then add the chopped tomato and cook 5 min.', 'Pour in the beaten eggs and stir gently until just set.', 'Serve with bread and margarine.']),
+  RI('b_i_russians_eggs', 'Russians, eggs & bread', 'breakfast', 15, { russians: 400, eggs: 4, white_bread: 8 }, ['Split the russians and fry them about 6 min until browned.', 'Fry the eggs in the same pan.', 'Serve with bread.']),
+  RI('b_i_sweet_potato', 'Boiled sweet potatoes with margarine', 'breakfast', 30, { sweet_potato: 1000, margarine: 40 }, ['Wash the sweet potatoes and boil them in their skins 25 min until soft.', 'Serve warm with a little margarine and a pinch of salt.']),
+  RI('b_i_egg_atchar', 'Fried egg & atchar sandwiches', 'breakfast', 10, { eggs: 6, white_bread: 8, atchar: 80, margarine: 20, oil: 10 }, ['Fry the eggs in oil.', 'Spread the bread with margarine and a little atchar.', 'Add the eggs and close the sandwiches.']),
+  // Lunch (Itafile)
+  RI('l_i_umphokoqo_amasi', 'Umphokoqo with amasi', 'lunch', 25, { maize_meal: 400, amasi: 1000 }, ['Bring 500 ml salted water to the boil and pour in the maize meal without stirring.', 'Cover and cook 5 min, then mix with a fork into crumbs and steam on low heat 15 min.', 'Cool and serve with cold amasi poured over.']),
+  RI('l_i_amagwinya_polony', 'Amagwinya (vetkoek) with polony', 'lunch', 90, { flour: 400, yeast: 10, sugar: 15, oil: 80, polony: 200 }, ['Mix the flour, yeast, sugar, a pinch of salt and about 250 ml warm water into a soft dough; leave to rise 45 min.', 'Shape into 8 balls and fry in hot oil about 4 min a side until golden.', 'Split while warm and fill with sliced polony.']),
+  RI('l_i_spinach_potato', 'Spinach & potato with bread', 'lunch', 30, { potato: 800, spinach: 250, onion: 100, tomato: 200, curry: 5, oil: 20, bread: 8 }, ['Fry the onion with the curry powder, then add the cubed potato, tomato and 200 ml water.', 'Cover and simmer 15 min until the potato is soft.', 'Stir in the chopped spinach until wilted and serve with bread.']),
+  RI('l_i_potato_polony', 'Potato & polony stew with bread', 'lunch', 30, { potato: 800, polony: 250, onion: 100, tomato_can: 1, curry: 5, oil: 15, white_bread: 8 }, ['Fry the onion with the curry powder, then add the cubed potato, tomatoes and 200 ml water.', 'Simmer 15 min, then add the cubed polony and cook 5 min more.', 'Serve with bread.']),
+  RI('l_i_egg_tomato_pap', 'Egg & tomato with pap', 'lunch', 25, { eggs: 6, tomato: 400, onion: 100, oil: 15, maize_meal: 300 }, ['Cook stiff pap with the maize meal and about 800 ml water, 20 min.', 'Fry the onion, add the chopped tomato and cook 5 min.', 'Stir in the beaten eggs until just set and serve with the pap.']),
+  RI('l_i_russians_chips', 'Russians, chips & atchar', 'lunch', 30, { russians: 400, potato: 800, oil: 60, atchar: 40 }, ['Cut the potatoes into chips, boil 5 min, then drain and dry.', 'Fry the chips in the oil until golden; fry the split russians in a pan.', 'Serve with a spoon of atchar.']),
+  RI('l_i_gizzards_pap', 'Chicken gizzards in tomato gravy with pap', 'lunch', 60, { chicken_gizzards: 500, onion: 150, tomato: 300, curry: 5, oil: 20, maize_meal: 300 }, ['Boil the cleaned gizzards in salted water 35 min until tender; drain.', 'Fry the onion with the curry powder, add the chopped tomato and gizzards and simmer 10 min.', 'Serve with stiff pap.']),
+  RI('l_i_soya_pap', 'Soya mince stew with pap', 'lunch', 30, { soya: 150, onion: 100, carrot: 150, tomato_can: 1, curry: 10, oil: 20, maize_meal: 350 }, ['Cook stiff pap with the maize meal and about 900 ml water.', 'Fry the onion and grated carrot with the curry powder.', 'Add the soya mince, tomatoes and 400 ml water; simmer 10 min and serve with the pap.']),
+  RI('l_i_butternut_pap', 'Mashed butternut with pap', 'lunch', 30, { butternut: 1, margarine: 30, sugar: 20, maize_meal: 350 }, ['Cook stiff pap with the maize meal and about 900 ml water.', 'Boil the peeled, cubed butternut 15 min until soft; drain.', 'Mash with margarine, sugar and a pinch of salt and serve with the pap.']),
+  RI('l_i_pap_chakalaka_eggs', 'Pap, chakalaka & boiled eggs', 'lunch', 25, { maize_meal: 350, chakalaka: 1, eggs: 6 }, ['Cook stiff pap with the maize meal and about 900 ml water.', 'Boil the eggs 8 min, then cool and peel.', 'Serve the pap with warm chakalaka and halved eggs.']),
+  RI('l_i_polony_sarmie', 'Polony, cheese & atchar sandwiches', 'lunch', 10, { white_bread: 8, polony: 160, cheese: 60, atchar: 40, margarine: 20 }, ['Spread the bread with margarine.', 'Fill with polony, sliced cheese and a little atchar.', 'Close and cut in half.']),
+  RI('l_i_rice_beans', 'Rice, sugar beans & chakalaka', 'lunch', 25, { rice: 300, sugar_beans: 2, chakalaka: 1 }, ['Cook the rice.', 'Heat the drained beans with the chakalaka for 5 min.', 'Serve over the rice.']),
+  // Dinner (Itafile)
+  RI('d_i_amanqina', 'Amanqina (chicken feet) stew with pap', 'dinner', 70, { chicken_feet: 800, onion: 150, tomato: 300, potato: 300, curry: 10, oil: 20, maize_meal: 350 }, ['Clean the chicken feet, trim the nails and boil 20 min; drain.', 'Fry the onion with the curry powder, add the feet, chopped tomato, cubed potato and 400 ml water; simmer 30 min.', 'Serve with stiff pap.']),
+  RI('d_i_mogodu', 'Mogodu (tripe) with pap', 'dinner', 180, { tripe: 1000, onion: 150, curry: 5, maize_meal: 400 }, ['Rinse the cleaned tripe well, cut into pieces and cover with salted water.', 'Simmer 2.5 h until very tender, topping up the water as needed.', 'Add the onion and curry powder for the last 20 min and serve with stiff pap.']),
+  RI('d_i_soup_bones', 'Beef soup bones with veg & pap', 'dinner', 120, { soup_bones: 800, potato: 400, carrot: 200, cabbage: 0.25, onion: 150, soup_powder: 50, maize_meal: 350 }, ['Brown the soup bones with the onion, then cover with 1.5 L water and simmer 1 h.', 'Add the potato, carrot and cabbage and simmer 25 min.', 'Stir in the soup powder mixed with a little cold water, cook 5 min to thicken and serve with pap.']),
+  RI('d_i_chicken_stew_pap', 'Chicken stew with pap', 'dinner', 60, { chicken_pieces: 800, onion: 150, tomato_can: 1, potato: 400, carrot: 150, soup_powder: 30, oil: 20, maize_meal: 350 }, ['Brown the chicken and onion in oil.', 'Add the tomatoes, potato, carrot and 400 ml water; cover and simmer 35 min.', 'Stir in the soup powder mixed with a little cold water to thicken and serve with stiff pap.']),
+  RI('d_i_beef_curry_rice', 'Beef & potato curry with rice', 'dinner', 100, { beef_stew: 600, potato: 400, onion: 150, tomato_can: 1, masala: 15, oil: 20, rice: 300 }, ['Fry the onion with the masala, then brown the beef.', 'Add the tomatoes and 400 ml water; cover and simmer 1 h.', 'Add the potato, cook 25 min more and serve with rice.']),
+  RI('d_i_shisa_nyama', 'Shisa nyama chicken, pap & chakalaka', 'dinner', 50, { chicken_pieces: 1000, maize_meal: 350, chakalaka: 1, oil: 10 }, ['Rub the chicken with oil, salt and spice and braai or roast 40 min at 200°C, turning.', 'Cook stiff pap with the maize meal and about 900 ml water.', 'Serve with warm chakalaka.']),
+  RI('d_i_sugar_bean_stew', 'Sugar bean & potato stew with pap', 'dinner', 35, { sugar_beans: 3, potato: 400, onion: 150, tomato: 300, curry: 10, oil: 20, maize_meal: 350 }, ['Fry the onion with the curry powder, then add the chopped tomato and cubed potato with 300 ml water.', 'Simmer 15 min, add the drained beans and cook 5 min more.', 'Serve with stiff pap.']),
+  RI('d_i_mince_pap_cabbage', 'Mince stew, pap & cabbage', 'dinner', 40, { mince: 500, onion: 100, tomato_can: 1, potato: 300, cabbage: 0.25, curry: 5, oil: 20, maize_meal: 350 }, ['Brown the mince with the onion and curry powder; add the tomatoes, cubed potato and 200 ml water and simmer 20 min.', 'Fry the shredded cabbage in the oil until just soft.', 'Serve with stiff pap.']),
+  RI('d_i_dombolo', 'Beef stew with dombolo (steamed bread)', 'dinner', 120, { beef_stew: 600, potato: 300, carrot: 150, onion: 150, soup_powder: 40, flour: 300, yeast: 10, sugar: 10, oil: 15 }, ['Mix the flour, yeast, sugar, a pinch of salt and about 200 ml warm water into a soft dough; leave to rise 45 min.', 'Brown the beef and onion, add 800 ml water and simmer 50 min; add the potato, carrot and soup powder.', 'Place the dough balls on top of the stew, cover tightly and steam 30 min without lifting the lid.']),
+  RI('d_i_russians_pap', 'Russians, pap & chakalaka', 'dinner', 25, { russians: 400, chakalaka: 1, maize_meal: 350 }, ['Cook stiff pap with the maize meal and about 900 ml water.', 'Split the russians and fry or braai them until browned.', 'Serve with warm chakalaka.']),
+  RI('d_i_egg_curry_rice', 'Egg & potato curry with rice', 'dinner', 35, { eggs: 8, potato: 400, onion: 150, tomato_can: 1, masala: 10, oil: 20, rice: 300 }, ['Boil the eggs 8 min, then cool and peel.', 'Fry the onion with the masala, add the tomatoes, cubed potato and 300 ml water; simmer 15 min.', 'Add the eggs, heat through and serve with rice.']),
+  RI('d_i_morogo_beans', 'Morogo & beans with pap', 'dinner', 35, { spinach: 500, sugar_beans: 2, onion: 150, tomato: 200, oil: 20, maize_meal: 400 }, ['Cook stiff pap with the maize meal and about 1 L water.', 'Fry the onion and tomato, add the chopped spinach and cook until soft.', 'Stir in the drained beans, heat through and serve with the pap.']),
+  RI('d_i_sunday_kos', 'Sunday chicken & rice with butternut & coleslaw', 'dinner', 70, { chicken_pieces: 900, rice: 250, butternut: 0.5, cabbage: 0.25, carrot: 150, mayo: 40, sugar: 10, oil: 20 }, ['Season the chicken and roast 50 min at 200°C.', 'Cook the rice; boil the cubed butternut 15 min and mash with the sugar.', 'Toss the shredded cabbage and grated carrot with mayo; serve everything together.']),
+  RI('d_i_cabbage_potato', 'Cabbage & potato with pap', 'dinner', 35, { cabbage: 0.5, potato: 600, onion: 150, tomato: 200, curry: 5, oil: 30, maize_meal: 350 }, ['Fry the onion with the curry powder, then add the cubed potato and 200 ml water; cover and cook 12 min.', 'Add the shredded cabbage and tomato and cook 10 min more until soft.', 'Serve with stiff pap.']),
+  RI('d_i_kota', 'Kota (quarter loaf with chips, polony & cheese)', 'dinner', 35, { white_bread: 20, potato: 600, oil: 60, polony: 160, cheese: 60, eggs: 4, atchar: 40 }, ['A treat for now and then: cut the loaf into quarters and hollow each one out.', 'Fry the chips until golden, then fry the polony slices and eggs.', 'Fill each quarter with atchar, chips, polony, cheese and an egg, then top with the bread you removed.']),
+  RI('d_i_gizzard_curry', 'Chicken gizzard curry with rice', 'dinner', 60, { chicken_gizzards: 600, potato: 300, onion: 150, tomato_can: 1, masala: 10, oil: 20, rice: 300 }, ['Boil the cleaned gizzards in salted water 30 min; drain.', 'Fry the onion with the masala, add the gizzards, tomatoes, cubed potato and 300 ml water; simmer 20 min.', 'Serve with rice.']),
+  RI('d_i_chicken_spinach_pap', 'Chicken & spinach stew with pap', 'dinner', 50, { chicken_pieces: 800, spinach: 250, onion: 150, tomato: 200, curry: 5, oil: 15, maize_meal: 350 }, ['Brown the chicken with the onion and curry powder.', 'Add the chopped tomato and 300 ml water; cover and simmer 30 min.', 'Stir in the spinach until wilted and serve with stiff pap.']),
+  RI('d_i_samp_chicken', 'Samp & beans with chicken stew', 'dinner', 120, { samp: 400, chicken_pieces: 600, onion: 150, tomato_can: 1, curry: 5, oil: 15 }, ['Soak the samp and beans overnight, then simmer 1.5 h until soft.', 'Brown the chicken with the onion and curry powder, add the tomatoes and 300 ml water and simmer 35 min.', 'Serve the chicken stew over the samp.']),
+  RI('d_i_curried_beans_pap', 'Curried baked beans & potato with pap', 'dinner', 30, { baked_beans: 3, potato: 300, onion: 150, curry: 10, oil: 15, maize_meal: 350 }, ['Fry the onion with the curry powder, add the cubed potato and 200 ml water and cook 12 min.', 'Add the baked beans and simmer 5 min.', 'Serve with stiff pap.']),
+  RI('d_i_ting_beef', 'Ting with beef stew', 'dinner', 120, { mabele: 350, beef_stew: 600, onion: 150, tomato_can: 1, oil: 15 }, ['The night before, mix the mabele with 500 ml lukewarm water and leave covered to sour.', 'Brown the beef and onion, add the tomatoes and 400 ml water and simmer 1.5 h until tender.', 'Stir the soured mabele into 700 ml boiling water and cook 20 min into a stiff ting; serve with the stew.']),
   // Pantry rescues (Cook tab only)
   RESCUE('r_tomato_egg_rice', 'Tomato & egg fried rice', 'dinner', 20, { rice: 300, eggs: 6, passata: 250, oil: 30 }, ['Cook the rice (leftover rice is even better).', 'Scramble the eggs in half the oil until just set; lift them out.', 'Fry the passata in the rest of the oil for 3 min until it darkens, then add the rice and toss.', 'Fold the eggs back in and season with salt and pepper.']),
   RESCUE('r_egg_rice_bowl', 'Fried egg & soy rice bowl', 'lunch', 15, { rice: 300, eggs: 4, soy_sauce: 30, oil: 15 }, ['Cook the rice.', 'Fry the eggs until the edges crisp.', 'Spoon rice into bowls, top with an egg and a splash of soy sauce.']),
@@ -331,6 +420,9 @@ export const KID_GROUPS = {
 export const KID_FRIENDLY = new Set(['b_bacon_eggs','b_french_toast','b_mince_toast','b_flapjacks','l_toasted_sarmie','l_tuna_pasta_salad','l_corn_fritters','d_mac_cheese','d_chicken_pasta','d_frikkadels','d_chicken_casserole','d_hake_wraps','d_chicken_rice','d_potato_omelette','d_chakalaka_chicken','d_lemon_hake','b_oats_banana','b_eggs_toast','b_maize_porridge','b_yog_oats','b_pb_toast','b_vegan_oats','b_fruit_yog','b_eggs_avo',
   'l_tuna_wraps','l_chicken_sarmie','l_egg_wraps','l_quesadilla','l_pilchards_toast','l_butternut_soup','l_chakalaka_bread',
   'd_bolognese','d_wors_pap','d_hake_chips','d_fishcakes','d_cottage_pie','d_soya_bolognese','d_pork_mash','d_mushroom_pasta','d_stirfry','d_egg_fried_rice','d_tuna_bake','d_roast_chicken_veg','d_garlic_chicken','d_samp_beans',
+  'b_i_mabele', 'b_i_ilambazi', 'b_i_eggs_polony', 'b_i_egg_tomato_bread', 'b_i_russians_eggs', 'b_i_sweet_potato',
+'l_i_amagwinya_polony', 'l_i_egg_tomato_pap', 'l_i_russians_chips', 'l_i_butternut_pap', 'l_i_polony_sarmie', 'l_i_pap_chakalaka_eggs',
+'d_i_chicken_stew_pap', 'd_i_shisa_nyama', 'd_i_sunday_kos', 'd_i_kota', 'd_i_dombolo', 'd_i_samp_chicken', 'd_i_mince_pap_cabbage',
   'b_umphokoqo','b_roosterkoek_eggs','b_pap_pb_banana','b_butternut_fritters','b_boerewors_eggs','b_mealie_bread','b_beans_toast','b_tomato_smoor_eggs',
 'l_boerewors_rolls','l_braai_broodjies','l_mince_jaffles','l_chip_roll','l_potato_egg_salad','l_pilchards_pap',
 'd_kerrie_mince','d_vetkoek_mince','d_tomato_frikkadels','d_lentil_frikkadels','d_sunday_roast','d_braai_chicken_sheba','d_tomato_bredie','d_soya_kerrie_mince']);
@@ -359,6 +451,8 @@ export const DEFAULT_SETTINGS = {
   useUpPantry: false,  // plan the week around what's in the pantry; owned items leave the list total
   leftovers: false,    // cook once, eat twice: some lunches are the night before's dinner
   sharePrices: false,  // send prices the household types in, anonymously, to improve estimates
+  edition: 'tafel',    // 'tafel' or 'itafele' (township edition)
+  storeBy: {},         // the shop last used in each edition
   fitness: {
     enabled: false,
     weightKg: 75, heightCm: 178, age: 30, sex: 'male',
@@ -385,6 +479,10 @@ export function mergeSettings(s) {
     useUpPantry: !!s.useUpPantry,
     leftovers: !!s.leftovers,
     sharePrices: !!s.sharePrices,
+    edition: editionOf(s),
+    storeBy: s.storeBy && typeof s.storeBy === 'object' ? s.storeBy : {},
+    // A shop from the other edition falls back to this edition's usual one.
+    store: EDITIONS[editionOf(s)].stores.includes(s.store || d.store) ? (s.store || d.store) : EDITIONS[editionOf(s)].defaultStore,
   };
 }
 
@@ -418,7 +516,8 @@ export function regularPrice(id, store, priceFeed) {
   const ing = INGREDIENTS[id];
   const feed = priceFeed && priceFeed.items && priceFeed.items[id];
   const base = feed && feed.price ? Number(feed.price) : ing.price;
-  const idx = (priceFeed && priceFeed.storeIndex && priceFeed.storeIndex[store]) || STORES[store].index;
+  const idx = (priceFeed && priceFeed.storeIndex && priceFeed.storeIndex[store]) || STORES[store].index
+    || (priceFeed && priceFeed.storeIndex && priceFeed.storeIndex.shoprite) || STORES.shoprite.index;
   return Math.round(base * idx * 100) / 100;
 }
 
@@ -442,12 +541,12 @@ export function specialFor(id, store, priceFeed, now = Date.now()) {
 // Every special running today at one store, cheapest saving first.
 // Which stores this week's specials check could cover (the feed's specialsChecked), so
 // the app can say so plainly instead of implying one store is the only one with deals.
-export function specialsCoverage(priceFeed) {
+export function specialsCoverage(priceFeed, settings) {
   const c = (priceFeed && priceFeed.specialsChecked) || {};
-  return Object.keys(STORES).map(st => ({ store: st, checked: !!c[st] }));
+  return EDITIONS[editionOf(settings)].stores.map(st => ({ store: st, checked: !!c[st] }));
 }
-export function specialsNote(priceFeed) {
-  const cov = specialsCoverage(priceFeed), name = st => STORES[st].name.split(' /')[0];
+export function specialsNote(priceFeed, settings) {
+  const cov = specialsCoverage(priceFeed, settings), name = st => STORES[st].name.split(' /')[0];
   const yes = cov.filter(c => c.checked).map(c => name(c.store)), no = cov.filter(c => !c.checked).map(c => name(c.store));
   const join = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0];
   const base = 'Stores are compared at regular prices; specials only lower your own store\'s total.';
@@ -528,7 +627,7 @@ export function buildList(plan, settings, priceFeed, overrides) {
   // Stores are compared at regular shelf prices, so a store whose specials we happen to
   // know about never looks cheaper than one whose specials we couldn't check.
   const byStore = {};
-  for (const st of Object.keys(STORES)) {
+  for (const st of EDITIONS[editionOf(s)].stores.filter(x => hasPriceEstimate(x, priceFeed))) {
     byStore[st] = Math.round(counted.reduce((t, i) => t + i.packs * regularPrice(i.id, st, priceFeed), 0));
   }
   // Fresh food bought but not used this week, in rand: what goes off if nothing else uses it.
@@ -549,6 +648,7 @@ const KEEPS = new Set(['butter', 'cheese', 'eggs', 'onion', 'potato', 'sweet_pot
 // (your total includes your specials and your own prices; theirs are regular prices).
 export function cheaperElsewhere(list, settings) {
   const own = settings.store;
+  if (list.byStore[own] == null) return null; // no estimate for your shop: nothing honest to compare
   const best = Object.entries(list.byStore).filter(([st]) => st !== own).sort((a, b) => a[1] - b[1])[0];
   if (!best) return null;
   // Your side counts this week's specials but not prices you typed in: other stores are
@@ -579,7 +679,7 @@ export function useItUp(list, plan, settings) {
   return list.items.filter(i => i.perishable && !i.have && i.spareShare >= 0.4 && (i.spare / i.pack) * i.unitPrice >= 8)
     .map(i => ({
       id: i.id, name: ingredientLabel(i.id), left: spareLabel(i), value: Math.round((i.spare / i.pack) * i.unitPrice),
-      recipes: RECIPES.filter(r => !r.rescue && s.meals[r.meal] && r.ing[i.id] && !planned.has(r.id) && allowedRecipe(r, s.diets))
+      recipes: RECIPES.filter(r => !r.rescue && s.meals[r.meal] && r.ing[i.id] && !planned.has(r.id) && allowedRecipe(r, s.diets) && inEdition(r, editionOf(s)))
         .sort((a, b) => b.ing[i.id] / (INGREDIENTS[i.id].unit === 'ea' ? 1 : 100) - a.ing[i.id] / (INGREDIENTS[i.id].unit === 'ea' ? 1 : 100))
         .slice(0, 3).map(r => ({ id: r.id, name: r.name, meal: r.meal })),
     }))
@@ -664,7 +764,7 @@ export function toggleFavourite(settings, id) {
 function rng(seed) { let x = seed >>> 0 || 1; return () => ((x = (x * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
 function candidates(meal, settings) {
-  return RECIPES.filter(r => r.meal === meal && !r.rescue && allowedRecipe(r, settings.diets));
+  return RECIPES.filter(r => r.meal === meal && !r.rescue && allowedRecipe(r, settings.diets) && inEdition(r, editionOf(settings)));
 }
 
 function snackCandidates(settings) {
@@ -880,12 +980,12 @@ export function validLocks(locked, settings) {
     const [, slot] = k.split(':');
     if (id === LEFTOVER) { if (slot === 'lunch' && canLeftover(s)) out[k] = id; continue; }
     const r = recipeById(id);
-    if (r && s.meals[slot] && allowedRecipe(r, s.diets)) out[k] = id;
+    if (r && s.meals[slot] && allowedRecipe(r, s.diets) && inEdition(r, editionOf(s))) out[k] = id;
   }
   return out;
 }
 
-export function storeSearchUrl(store, item) { return STORES[store].search(item.search); }
+export function storeSearchUrl(store, item) { const st = STORES[store]; return st && st.search ? st.search(item.search) : null; }
 
 // ---------- Cook from what you have ----------
 // An ingredient's everyday name, without the pack size: "Eggs (18)" -> "Eggs".
@@ -951,7 +1051,7 @@ export function cookFromPantry(have, settings, priceFeed, overrides, maxMins) {
   const out = { ready: [], almost: [], close: [] };
   if (!owned.size) return out;
   for (const r of RECIPES) {
-    if (!allowedRecipe(r, s.diets)) continue;
+    if (!allowedRecipe(r, s.diets) || !inEdition(r, editionOf(s))) continue;
     if (maxMins && r.mins > maxMins) continue;
     const got = [], swaps = [], skipped = [], missing = [];
     for (const id of Object.keys(r.ing)) {
@@ -1037,7 +1137,7 @@ export function shareText(list, plan, settings, url) {
   const meals = plan.days.reduce((n, d) => n + SHARE_SLOTS.filter(sl => d[sl]).length, 0);
   const plate = perPlate(list, plan, s);
   const dinners = plan.days.map(d => d.dinner && recipeById(d.dinner)).filter(Boolean).slice(0, 3).map(r => r.name.toLowerCase());
-  return `Our week on Tafel: ${meals} meals for ${householdLabel(s).replace(/^1 adult$/, 'one')}, about R${Math.round(list.total)} at ${STORES[s.store].name.split(' /')[0]} (R${Math.round(plate)} a plate).`
+  return `Our week on ${EDITIONS[editionOf(s)].name}: ${meals} meals for ${householdLabel(s).replace(/^1 adult$/, 'one')}, about R${Math.round(list.total)} at ${STORES[s.store].name.split(' /')[0]} (R${Math.round(plate)} a plate).`
     + (dinners.length ? ` Dinners include ${dinners.join(', ')}.` : '') + `\nSee the whole week and plan yours: ${url}`;
 }
 

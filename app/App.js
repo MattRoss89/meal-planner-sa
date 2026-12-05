@@ -18,7 +18,7 @@ import {
   recipeById, recipeNutrition, dayNutrition, generatePlan, alternatives, applySwap, storeSearchUrl,
   pantryChoices, cookFromPantry, placeRecipe, COOK_TIMES, canLeaveOut, standInQty,
   PRICE_NOTE, perPlate, activeSpecials, useItUp, buildPaydayList, paydayAsText, LEFTOVER,
-  encodePlan, decodePlan, shareText, reminderCalendarUrl, reminderICS, specialsNote, toggleKeep, keepLeftover, cheaperElsewhere, regularPrice,
+  encodePlan, decodePlan, shareText, reminderCalendarUrl, reminderICS, specialsNote, toggleKeep, keepLeftover, cheaperElsewhere, regularPrice, EDITIONS, switchEdition, hasPriceEstimate,
 } from './src/core';
 import {
   firebaseReady, watchUser, signInWithGoogleWeb, signInWithGoogleIdToken, signOut,
@@ -30,7 +30,7 @@ import { track } from './src/analytics';
 import { GOOGLE_CLIENT_IDS } from './src/config';
 import Plate from './src/Plate';
 import {
-  LIGHT, DARK, FONTS, ThemeCtx, useT, shadow, Icon, IconBtn, Tag, T, H, Btn, Chip, Chips, Section, Field, NumInput, Meter,
+  LIGHT, DARK, ITAFELE_LIGHT, ITAFELE_DARK, FONTS, ThemeCtx, useT, shadow, Icon, IconBtn, Tag, T, H, Btn, Chip, Chips, Section, Field, NumInput, Meter,
 } from './src/ui';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -38,9 +38,9 @@ WebBrowser.maybeCompleteAuthSession();
 const money = n => 'R' + Math.round(n).toLocaleString('en-ZA').replace(/ /g, ' ');
 const money2 = n => 'R' + n.toFixed(2);
 const plural = (n, w) => n === 1 ? `1 ${w}` : `${n} ${w === 'person' ? 'people' : w + 's'}`;
-const shortStore = k => ({ shoprite: 'Shoprite', checkers: 'Checkers', pnp: 'Pick n Pay', spar: 'Spar', woolworths: 'Woolworths' }[k]);
+const shortStore = k => ({ shoprite: 'Shoprite', checkers: 'Checkers', pnp: 'Pick n Pay', spar: 'Spar', woolworths: 'Woolworths', usave: 'Usave', boxer: 'Boxer', spaza: 'Spaza shop' }[k]);
 const APPEARANCES = { light: 'Light', dark: 'Dark', system: 'Match device' };
-const STORE_ABBR = { shoprite: 'Shoprite', checkers: 'Checkers', pnp: 'PnP', spar: 'Spar', woolworths: 'Woolies' };
+const STORE_ABBR = { shoprite: 'Shoprite', checkers: 'Checkers', pnp: 'PnP', spar: 'Spar', woolworths: 'Woolies', usave: 'Usave', boxer: 'Boxer', spaza: 'Spaza' };
 const todayIdx = () => (new Date().getDay() + 6) % 7;
 const weekStart = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - todayIdx()); return d; };
 const dayDate = i => { const d = weekStart(); d.setDate(d.getDate() + i); return d; };
@@ -50,7 +50,7 @@ const openLegal = page => Linking.openURL(`${APP_URL}/${page}.html`);
 const fmtDate = ms => new Date(ms).toLocaleDateString('en-ZA', { day: 'numeric', month: 'long' });
 async function openUrl(url) { if (Platform.OS === 'web') window.location.assign(url); else await WebBrowser.openBrowserAsync(url); }
 const shortDate = iso => new Date(iso).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' });
-const shareUrl = plan => `${APP_URL}/#w=${encodePlan(plan)}`;
+const shareUrl = (plan, edition) => `${APP_URL}/#w=${encodePlan(plan)}${edition === 'itafele' ? '&e=itafele' : ''}`;
 // Free users plan with regular prices, no training targets and no cycle phases; Plus adds them.
 const forPlan = (settings, plus) => plus ? settings : { ...settings, fitness: { ...settings.fitness, enabled: false } };
 function downloadICS() {
@@ -268,16 +268,17 @@ function ListScreen({ data, update, priceFeed, rawFeed, plus, openSheet, toast }
     {Title}
     {Tabs}
     <View accessibilityRole="radiogroup" accessibilityLabel="Store" style={{ flexDirection: 'row', borderWidth: 1, borderColor: t.line }}>
-      {Object.keys(STORES).map((k, i) => {
-        const on = s.store === k;
-        return <TouchableOpacity key={k} onPress={() => update(d => { d.settings.store = k; })} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`${shortStore(k)}, about ${money(list.byStore[k])}`}
+      {EDITIONS[s.edition || 'tafel'].stores.map((k, i) => {
+        const on = s.store === k, est = list.byStore[k];
+        return <TouchableOpacity key={k} onPress={() => update(d => { d.settings.store = k; })} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={est ? `${shortStore(k)}, about ${money(est)}` : `${shortStore(k)}, no prices yet`}
           style={{ flex: 1, alignItems: 'center', gap: 2, paddingVertical: 8, minHeight: 52, borderLeftWidth: i ? 1 : 0, borderColor: t.line, backgroundColor: on ? t.accentSoft : 'transparent', ...(on ? { borderWidth: 2, borderColor: t.ink, borderLeftWidth: 2, margin: -1 } : null) }}>
           <T size={10} muted={!on} numberOfLines={1} style={{ letterSpacing: 0.8, textTransform: 'uppercase' }}>{STORE_ABBR[k]}</T>
-          <H size={16}>{money(list.byStore[k])}</H>
+          {est ? <H size={16}>{money(est)}</H> : <T muted size={11.5} style={{ marginTop: 3 }}>no prices yet</T>}
         </TouchableOpacity>;
       })}
     </View>
 
+    {!hasPriceEstimate(s.store, priceFeed) && <T muted size={12.5} style={{ marginTop: 8 }}>We don't have {shortStore(s.store)} prices yet, so this list uses Shoprite estimates. Type what you pay under Settings, Your prices, and every total uses it.</T>}
     {list.specials > 0 && <T muted size={12.5} style={{ marginTop: 8 }}>Stores are compared at regular prices. Your {money2(list.total)} total includes this week's specials at {shortStore(s.store)}.</T>}
     <View style={{ marginTop: 16, backgroundColor: t.card, borderWidth: 1, borderColor: t.line, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 10 }}>
       {main.map(i => {
@@ -298,8 +299,8 @@ function ListScreen({ data, update, priceFeed, rawFeed, plus, openSheet, toast }
             </TouchableOpacity>
             <View style={{ alignItems: 'flex-end', gap: 2 }}>
               <T size={14}>{money2(i.cost)}</T>
-              <TouchableOpacity onPress={() => Linking.openURL(storeSearchUrl(s.store, i))} accessibilityRole="link" accessibilityLabel={`Find ${i.name} at ${shortStore(s.store)}`} style={{ minHeight: 24 }}>
-                <T muted size={12} style={{ textDecorationLine: 'underline' }}>find</T></TouchableOpacity>
+              {storeSearchUrl(s.store, i) && <TouchableOpacity onPress={() => Linking.openURL(storeSearchUrl(s.store, i))} accessibilityRole="link" accessibilityLabel={`Find ${i.name} at ${shortStore(s.store)}`} style={{ minHeight: 24 }}>
+                <T muted size={12} style={{ textDecorationLine: 'underline' }}>find</T></TouchableOpacity>}
             </View>
           </View>
         </View>;
@@ -333,7 +334,7 @@ function ListScreen({ data, update, priceFeed, rawFeed, plus, openSheet, toast }
       </View>
     </Section>}
 
-    <View style={{ backgroundColor: t.surface, borderRadius: 0, padding: 18, marginTop: 16, gap: 10 }}>
+    {Object.keys(list.byStore).length > 1 && <View style={{ backgroundColor: t.surface, borderRadius: 0, padding: 18, marginTop: 16, gap: 10 }}>
       <H size={16}>Same list at other stores</H>
       {Object.entries(list.byStore).sort((a, c) => a[1] - c[1]).map(([k, v]) => {
         const cur = k === s.store;
@@ -343,8 +344,8 @@ function ListScreen({ data, update, priceFeed, rawFeed, plus, openSheet, toast }
           <T size={13.5} font={cur ? 'semi' : 'body'} style={{ width: 66, textAlign: 'right' }}>{money(v)}</T>
         </View>;
       })}
-    </View>
-    <T muted size={13} style={{ marginTop: 14 }}>{rawFeed?.updatedAt ? `Prices checked ${new Date(rawFeed.updatedAt).toLocaleDateString('en-ZA', { day: 'numeric', month: 'long' })}. ` : 'Prices are estimates until the first monthly refresh. '}{PRICE_NOTE} {plus ? specialsNote(rawFeed) : ''} Tafel isn't affiliated with any retailer. Store accounts can't be linked because Sixty60, PnP asap! and Woolworths Dash don't offer that to other apps, so each item links to the store's own search.</T>
+    </View>}
+    <T muted size={13} style={{ marginTop: 14 }}>{rawFeed?.updatedAt ? `Prices checked ${new Date(rawFeed.updatedAt).toLocaleDateString('en-ZA', { day: 'numeric', month: 'long' })}. ` : 'Prices are estimates until the first monthly refresh. '}{PRICE_NOTE} {plus ? specialsNote(rawFeed, s) : ''} Tafel isn't affiliated with any retailer. Store accounts can't be linked because Sixty60, PnP asap! and Woolworths Dash don't offer that to other apps, so each item links to the store's own search.</T>
   </View>;
 }
 
@@ -407,7 +408,7 @@ function CycleSection({ cycle, setCycle, regenerate }) {
           <View style={{ borderBottomWidth: 1, borderColor: t.ink }}>
             <TextInput value={date} onChangeText={setDate} placeholder="2026-11-01" placeholderTextColor={t.muted} autoCapitalize="none"
               onEndEditing={() => valid && set({ lastStart: date })} onBlur={() => valid && set({ lastStart: date })}
-              style={{ paddingVertical: 8, color: t.ink, fontFamily: FONTS.body, fontSize: 17 }} accessibilityLabel="Date your last period started" />
+              style={{ paddingVertical: 8, color: t.ink, fontFamily: (t.fonts || FONTS).body, fontSize: 17 }} accessibilityLabel="Date your last period started" />
           </View>
           {date.length >= 10 && !valid && <T size={12.5} color={t.bad}>Use a past date written as year-month-day, e.g. 2026-11-01.</T>}
         </Field>
@@ -496,7 +497,7 @@ function SettingsScreen({ data, update, priceFeed, user, onSignOut, ent, billing
         </View>
         <T muted size={12.5}>With children at the table, Tafel leans towards mild, familiar meals.</T>
       </Field>
-      <Field label="Where you shop"><Chips>{Object.keys(STORES).map(k => <Chip key={k} label={shortStore(k)} on={s.store === k} onPress={() => update(d => { d.settings.store = k; })} />)}</Chips></Field>
+      <Field label="Where you shop"><Chips>{EDITIONS[s.edition || 'tafel'].stores.map(k => <Chip key={k} label={shortStore(k)} on={s.store === k} onPress={() => update(d => { d.settings.store = k; })} />)}</Chips></Field>
       <Field label="Meals to plan"><Chips>{['breakfast', 'lunch', 'dinner'].map(m => <Chip key={m} label={cap(m)} on={s.meals[m]} onPress={() => update(d => { d.settings.meals[m] = !s.meals[m]; })} />)}</Chips></Field>
       <SwitchRow title="Count pantry staples in the total" sub="Oil, spices, flour, stock cubes and sauces" value={s.includeStaples} onChange={v => update(d => { d.settings.includeStaples = v; })} />
       <SwitchRow title="Cook once, eat twice" sub="Some lunches become the night before's dinner, made as a double batch. Less cooking, less waste." value={s.leftovers} onChange={v => { update(d => { d.settings.leftovers = v; }); track('leftovers_' + (v ? 'on' : 'off'), { from: 'settings' }); }} />
@@ -568,7 +569,7 @@ function CookScreen({ data, update, priceFeed, openSheet }) {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderBottomWidth: 1, borderColor: t.ink }}>
         <Icon name="search" size={18} />
         <TextInput value={q} onChangeText={setQ} placeholder="Find an ingredient" placeholderTextColor={t.muted} accessibilityLabel="Find an ingredient"
-          style={{ flex: 1, paddingVertical: 10, color: t.ink, fontFamily: FONTS.body, fontSize: 16 }} />
+          style={{ flex: 1, paddingVertical: 10, color: t.ink, fontFamily: (t.fonts || FONTS).body, fontSize: 16 }} />
         {q ? <TouchableOpacity onPress={() => setQ('')} accessibilityRole="button" style={{ minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' }}><T muted style={{ textDecorationLine: 'underline' }}>Clear</T></TouchableOpacity> : null}
       </View>
       {groups.length === 0 && <T muted size={13.5}>No ingredient called "{q.trim()}". Try a shorter word.</T>}
@@ -684,7 +685,7 @@ function Sheet({ sheet, data, update, priceFeed, close, toast, cyc, openSheet, p
         <T style={{ flex: 1 }}>{x}</T></View>)}</>;
   } else if (sheet.type === 'share') {
     const list = buildList(data.plan, s, priceFeed, data.overrides);
-    const msg = shareText(list, data.plan, s, shareUrl(data.plan));
+    const msg = shareText(list, data.plan, s, shareUrl(data.plan, s.edition));
     body = <><H size={22}>Share this week</H><T muted size={14} style={{ marginBottom: 12 }}>Send your plan to someone. The link opens your week in Tafel, sized for their household and diet.</T>
       <View style={{ backgroundColor: t.bg, padding: 12, marginBottom: 14 }}><T size={14}>{msg}</T></View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
@@ -706,7 +707,7 @@ function Sheet({ sheet, data, update, priceFeed, close, toast, cyc, openSheet, p
   } else if (sheet.type === 'text') {
     body = <><H size={22}>Grocery list</H><T muted size={14} style={{ marginBottom: 10 }}>Select all and paste into WhatsApp or Notes.</T>
       <TextInput multiline editable={false} value={listAsText(buildList(data.plan, s, priceFeed, data.overrides), s)}
-        style={{ color: t.ink, fontFamily: FONTS.slip, fontSize: 12.5, minHeight: 260, backgroundColor: t.bg, borderRadius: 0, padding: 12 }} /></>;
+        style={{ color: t.ink, fontFamily: (t.fonts || FONTS).slip, fontSize: 12.5, minHeight: 260, backgroundColor: t.bg, borderRadius: 0, padding: 12 }} /></>;
   }
   const wide = width >= 820;
   return <Modal transparent animationType={wide ? 'fade' : 'slide'} visible onRequestClose={close}>
@@ -763,6 +764,17 @@ function AccountSection({ user, ent, billing, onSignOut, openSheet }) {
   </Section>;
 }
 
+// ---------- edition switch ----------
+function EditionSwitch({ edition, onSwitch }) {
+  const t = useT();
+  return <View accessibilityRole="radiogroup" accessibilityLabel="Edition" style={{ flexDirection: 'row', alignSelf: 'flex-start', marginTop: 12, borderWidth: 1, borderColor: t.rule }}>
+    {Object.entries(EDITIONS).map(([k, e]) => { const on = edition === k; return <TouchableOpacity key={k} onPress={() => onSwitch(k)} accessibilityRole="radio" accessibilityState={{ checked: on }}
+      accessibilityLabel={k === 'itafele' ? 'Itafele, the township edition' : 'Tafel'}
+      style={{ paddingHorizontal: 16, minHeight: 40, justifyContent: 'center', backgroundColor: on ? t.ink : 'transparent' }}>
+      <T size={12} font="semi" color={on ? t.bg : t.ink} style={{ letterSpacing: 1.6, textTransform: 'uppercase' }}>{e.name}</T></TouchableOpacity>; })}
+  </View>;
+}
+
 // ---------- root ----------
 const TABS = [['plan', 'The week'], ['cook', 'Cook'], ['list', 'Groceries'], ['fitness', 'Training'], ['settings', 'Settings']];
 const TAB_SHORT = { plan: 'Week', cook: 'Cook', list: 'List', fitness: 'Training', settings: 'Settings' };
@@ -789,7 +801,16 @@ function Main() {
   useEffect(() => { AsyncStorage.getItem('tafel-appearance').then(v => { if (APPEARANCES[v]) setAppearanceRaw(v); }).catch(() => {}); }, []);
   const setAppearance = v => { setAppearanceRaw(v); AsyncStorage.setItem('tafel-appearance', v).catch(() => {}); };
   const dark = (appearance === 'system' ? scheme : appearance) === 'dark';
-  const theme = dark ? DARK : LIGHT;
+  const [data, setData] = useState(null);
+  // Tafel in paper and olive; Itafele, the township edition, in option C's green, yellow and coral.
+  const edition = data?.settings?.edition === 'itafele' ? 'itafele' : 'tafel';
+  const theme = edition === 'itafele' ? (dark ? ITAFELE_DARK : ITAFELE_LIGHT) : (dark ? DARK : LIGHT);
+  useEffect(() => {
+    if (edition !== 'itafele' || Platform.OS !== 'web' || typeof document === 'undefined' || document.getElementById('itafele-fonts')) return;
+    const l = document.createElement('link'); l.id = 'itafele-fonts'; l.rel = 'stylesheet';
+    l.href = 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;600;700&display=swap';
+    document.head.appendChild(l);
+  }, [edition]);
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     let el = document.getElementById('tafel-scrollbars');
@@ -814,8 +835,8 @@ function Main() {
     cycleRef.current = c; setCycleRaw(c); AsyncStorage.setItem('tafel-cycle', JSON.stringify(c)).catch(() => {});
     if (JSON.stringify(cycleWeek(c, weekStart())) !== before) setTimeout(() => regenerate(true, true), 0); // re-plan when the week's phases change
   };
-  const [data, setData] = useState(null);
   const [incoming, setIncoming] = useState(null); // a week someone shared, waiting for a yes
+  const [incomingEdition, setIncomingEdition] = useState('tafel');
   const [priceFeed, setPriceFeed] = useState(null);
   const [tab, setTabRaw] = useState(START_TAB);
   const [day, setDay] = useState(todayIdx());
@@ -841,13 +862,13 @@ function Main() {
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     const m = window.location.hash.match(/[#&]w=([0-9a-z_-]+)/);
-    if (m) { setIncoming(m[1]); window.history.replaceState(null, '', window.location.pathname + window.location.search); }
+    if (m) { setIncoming(m[1]); setIncomingEdition(/[#&]e=itafele/.test(window.location.hash) ? 'itafele' : 'tafel'); window.history.replaceState(null, '', window.location.pathname + window.location.search); }
   }, []);
   useEffect(() => {
     if (user === undefined && firebaseReady) return;
     if (!user && !guest) return;
     loadState(user).then(saved => {
-      const d = { settings: mergeSettings(saved?.settings), plan: saved?.plan || null, locked: saved?.locked || {}, overrides: saved?.overrides || {}, checked: saved?.checked || {} };
+      const d = { settings: mergeSettings(saved?.settings), plan: saved?.plan || null, locked: saved?.locked || {}, overrides: saved?.overrides || {}, checked: saved?.checked || {}, editions: saved?.editions || {} };
       if (!d.plan) d.plan = generatePlan(d.settings, null, d.overrides, {}).plan; // open on a real week, not an empty screen
       setData(d);
     });
@@ -890,12 +911,25 @@ function Main() {
   const view = data && (plus ? data : { ...data, settings: forPlan(data.settings, false) });
   const doSignOut = async () => { await signOut(); setData(null); };
   const openSheet = sh => { setSheet(sh); if (sh?.type === 'plus') track('plus_viewed', { kind: ent.kind }); };
+  // Switch between Tafel and Itafele. Each edition keeps its own week, kept meals and ticks;
+  // household, budget and diet are shared, and each edition remembers its own shop.
+  const switchTo = (ed, then) => setData(prev => {
+    if ((prev.settings.edition || 'tafel') === ed) return then ? then(prev) : prev;
+    const from = prev.settings.edition || 'tafel';
+    const settings = switchEdition(prev.settings, ed);
+    const saved = (prev.editions || {})[ed];
+    const editions = { ...(prev.editions || {}), [from]: { plan: prev.plan, locked: prev.locked, checked: prev.checked } };
+    let next = { ...prev, settings, editions, plan: saved?.plan, locked: validLocks(saved?.locked || {}, settings), checked: saved?.checked || {} };
+    if (!next.plan) next.plan = generatePlan(forPlan(settings, plusRef.current), feedFor(priceFeed, plusRef.current), prev.overrides, { locked: next.locked, cycle: plusRef.current ? cycleWeek(cycleRef.current, weekStart()) : null }).plan;
+    if (then) next = then(next);
+    saveState(user, next); track('edition_switched', { to: ed });
+    return next;
+  });
   const adopt = () => {
-    setData(prev => {
+    switchTo(incomingEdition, prev => {
       const plan = decodePlan(incoming, forPlan(prev.settings, plus), cyc, feedFor(priceFeed, plus));
       if (!plan) { setTimeout(() => toast('That shared week didn\'t open. Ask for a new link.'), 0); return prev; }
-      const next = { ...prev, plan, locked: {}, checked: {} };
-      saveState(user, next); return next;
+      return { ...prev, plan, locked: {}, checked: {} };
     });
     setIncoming(null); setTab('plan'); toast('Shared week added'); track('shared_plan_adopted');
   };
@@ -912,16 +946,17 @@ function Main() {
         <ScrollView ref={scroll} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32, maxWidth: 760, width: '100%', alignSelf: 'center' }}>
           {wide ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 24, paddingTop: 18, paddingBottom: 10, marginHorizontal: -16, paddingHorizontal: 16, borderBottomWidth: 1, borderColor: theme.rule }}>
             <View style={{ gap: 2 }}>
-              <T font="semi" size={15} accessibilityRole="header" style={{ letterSpacing: 6.3 }}>TAFEL</T>
+              <T font="semi" size={15} accessibilityRole="header" style={{ letterSpacing: 6.3 }}>{EDITIONS[edition].name.toUpperCase()}</T>
               <T muted size={11} style={{ letterSpacing: 1.4, textTransform: 'uppercase' }}>{weekRange()}</T>
             </View>
             <TabBar tab={tab} setTab={setTab} wide />
           </View>
           : <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingTop: 6, paddingBottom: 6, marginHorizontal: -16, paddingHorizontal: 16, borderBottomWidth: 1, borderColor: theme.rule }}>
             <T muted size={11.5} numberOfLines={1} style={{ flex: 1, letterSpacing: 1.4, textTransform: 'uppercase' }}>{weekRange()}</T>
-            <T font="semi" size={15} accessibilityRole="header" style={{ letterSpacing: 6.3, marginRight: -6.3 }}>TAFEL</T>
+            <T font="semi" size={15} accessibilityRole="header" style={{ letterSpacing: 6.3, marginRight: -6.3 }}>{EDITIONS[edition].name.toUpperCase()}</T>
             <View style={{ flex: 1, alignItems: 'flex-end' }}><IconBtn name="settings" label="Settings" onPress={() => setTab('settings')} /></View>
           </View>}
+          <EditionSwitch edition={edition} onSwitch={ed => switchTo(ed)} />
           <T muted size={12.5} numberOfLines={1} style={{ marginTop: 10 }}>{householdLabel(s)} · {money(s.weeklyBudget)} a week{s.diets.length ? ' · ' + s.diets.map(d => DIETS[d].label.toLowerCase()).join(', ') : ''}</T>
           {incoming && <View style={{ backgroundColor: theme.accentSoft, padding: 14, marginBottom: 8, gap: 10 }}>
             <T size={14.5}>Someone shared their week of meals with you. Use it as your plan? It's sized for your household and diet, and replaces this week's plan.</T>

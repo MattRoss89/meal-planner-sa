@@ -102,7 +102,7 @@ describe('grocery list maths', () => {
   });
   test('store comparison follows the price index order', () => {
     const b = list.byStore;
-    const order = Object.keys(C.STORES).sort((x, y) => C.STORES[x].index - C.STORES[y].index);
+    const order = Object.keys(b).sort((x, y) => C.STORES[x].index - C.STORES[y].index);
     for (let i = 1; i < order.length; i++) assert.ok(b[order[i - 1]] <= b[order[i]], `${order[i - 1]} <= ${order[i]}`);
   });
   test('your own prices override the estimates', () => {
