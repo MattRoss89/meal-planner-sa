@@ -345,7 +345,9 @@ function ListScreen({ data, update, priceFeed, rawFeed, plus, openSheet, toast }
         </View>;
       })}
     </View>}
-    <T muted size={13} style={{ marginTop: 14 }}>{rawFeed?.updatedAt ? `Prices checked ${new Date(rawFeed.updatedAt).toLocaleDateString('en-ZA', { day: 'numeric', month: 'long' })}. ` : 'Prices are estimates until the first monthly refresh. '}{PRICE_NOTE} {plus ? specialsNote(rawFeed, s) : ''} Tafel isn't affiliated with any retailer. Store accounts can't be linked because Sixty60, PnP asap! and Woolworths Dash don't offer that to other apps, so each item links to the store's own search.</T>
+    <T muted size={13} style={{ marginTop: 14 }}>{rawFeed?.updatedAt ? `Prices checked ${new Date(rawFeed.updatedAt).toLocaleDateString('en-ZA', { day: 'numeric', month: 'long' })}. ` : 'Prices are estimates until the first monthly refresh. '}{s.edition === 'itafele'
+      ? "Prices are Shoprite estimates. We don't have Usave, Boxer or spaza prices yet, so for those shops type what you pay under Settings, Your prices, and every total uses it. Itafele isn't affiliated with any shop."
+      : `${PRICE_NOTE} ${plus ? specialsNote(rawFeed, s) : ''} Tafel isn't affiliated with any retailer. Store accounts can't be linked because Sixty60, PnP asap! and Woolworths Dash don't offer that to other apps, so each item links to the store's own search.`}</T>
   </View>;
 }
 
