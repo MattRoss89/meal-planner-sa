@@ -1,30 +1,44 @@
-// One-off check of the built web app: Tafel <-> Itafele switch, recipes, shops.
+// One-off check of the built web app after the review fixes.
 const { chromium } = require('playwright');
 (async () => {
-  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 400, height: 900 } });
-  const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text().slice(0, 200)); });
-  await p.goto('http://localhost:8080/'); await p.waitForTimeout(4000);
-  const step = async (name, fn) => { try { await fn(); } catch (e) { console.log('STEP FAILED', name, e.message.split('\n')[0]); } };
+  const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 400, height: 900 } }); const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
   const text = async () => (await p.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
-  const t0 = await text(); console.log('TAFEL header has TAFEL:', /TAFEL/.test(t0), '| has switch:', /ITAFELE/.test(t0));
-  await p.screenshot({ path: 'it-1-tafel.png' });
-  const dinnerName = async () => p.evaluate(() => { const all = [...document.querySelectorAll('div')].map(d => d.innerText).filter(x => x && /^DINNER\s*\n/.test(x) && x.split('\n').filter(Boolean).length >= 2 && x.length < 200); all.sort((a, b) => a.length - b.length); return all[0] ? all[0].split('\n').filter(Boolean).slice(0, 3).join(' | ') : null; });
-  const tafelDinner = await dinnerName(); console.log('TAFEL dinner:', tafelDinner);
-  await p.getByLabel('Itafele, the township edition').click(); await p.waitForTimeout(1500);
-  const t1 = await text(); console.log('ITAFELE header:', /ITAFELE/.test(t1.slice(0, 200)), '| page colours:', await p.evaluate(() => [...new Set([...document.querySelectorAll('div')].map(d => getComputedStyle(d).backgroundColor).filter(c => c !== 'rgba(0, 0, 0, 0)'))].slice(0, 6).join(' ')));
-  console.log('ITAFELE dinner:', await dinnerName());
-  await p.screenshot({ path: 'it-2-itafele-week.png', fullPage: true });
-  await p.getByRole('tab', { name: /Groceries/i }).first().click(); await p.waitForTimeout(800);
-  const t2 = await text(); console.log('LIST shops:', ['SHOPRITE', 'USAVE', 'BOXER', 'SPAZA', 'CHECKERS', 'WOOLIES', 'PNP'].map(x => x + ':' + t2.toUpperCase().includes(x)).join(' '), '| no prices yet:', t2.includes('no prices yet'));
-  console.log('ITAFELE breakfast/lunch/dinner names:', await p.evaluate(() => [...document.querySelectorAll('div')].map(d => d.innerText).filter(x => x && /^(BREAKFAST|LUNCH|DINNER)/.test(x) && x.split('\n').filter(Boolean).length >= 2 && x.length < 200).sort((a, b) => a.length - b.length).slice(0, 3).map(x => x.split('\n').filter(Boolean)[1]).join(' / ')));
-  await p.getByLabel(/Spaza shop, no prices yet/).click(); await p.waitForTimeout(600);
-  const t3 = await text(); console.log('SPAZA note:', t3.includes("don't have Spaza shop prices yet"));
-  await p.screenshot({ path: 'it-3-itafele-list.png', fullPage: true });
-  await p.getByRole('tab', { name: /The week/i }).first().click(); await p.waitForTimeout(500);
-  await p.getByLabel('Tafel', { exact: true }).click(); await p.waitForTimeout(1200);
-  const back = await dinnerName(); console.log('BACK TO TAFEL dinner:', back, '| same as before:', back === tafelDinner);
-  await p.getByRole('tab', { name: /Groceries/i }).first().click(); await p.waitForTimeout(800);
-  const t4 = await text(); console.log('TAFEL shops back:', ['CHECKERS', 'WOOLIES', 'PNP', 'SPAZA', 'USAVE'].map(x => x + ':' + t4.toUpperCase().includes(x)).join(' '));
+  const meal = async slot => p.evaluate(sl => { const all = [...document.querySelectorAll('div')].map(d => d.innerText).filter(x => x && new RegExp('^' + sl + '\\s*\\n').test(x) && x.split('\n').filter(Boolean).length >= 2 && x.length < 200); all.sort((a, c) => a.length - c.length); return all[0] ? all[0].split('\n').filter(Boolean)[1] : null; }, slot);
+  const tab = async n => { await p.getByRole('tab', { name: n }).first().click(); await p.waitForTimeout(700); };
+  const step = async (name, fn) => { try { await fn(); } catch (e) { console.log('STEP FAILED', name, e.message.split('\n')[0]); } };
+  await p.goto('http://localhost:8080/'); await p.waitForTimeout(4000);
+
+  // 1. Same-edition shared week persists through a reload
+  await step('share', async () => {
+    await p.getByRole('button', { name: /^Share$/i }).first().click(); await p.waitForTimeout(600);
+    const link = (await text()).match(/https:\/\/meal-planner-sa\.web\.app\/#w=[0-9a-z_-]+/)[0];
+    await p.keyboard.press('Escape'); await p.goto('about:blank');
+    // Another week first, so we can tell the shared one apart
+    await p.goto('http://localhost:8080/'); await p.waitForTimeout(3000);
+    await p.getByRole('button', { name: /Plan a new week/i }).first().click(); await p.waitForTimeout(1500);
+    const sharedDinner = await (async () => { await p.goto('about:blank'); await p.goto(link.replace('https://meal-planner-sa.web.app', 'http://localhost:8080')); await p.waitForTimeout(3500); await p.getByRole('button', { name: /Use this week/i }).click(); await p.waitForTimeout(1200); return meal('DINNER'); })();
+    await p.reload(); await p.waitForTimeout(3500);
+    console.log('SHARED kept after reload:', (await meal('DINNER')) === sharedDinner, '|', sharedDinner);
+  });
+
+  // 2. Diet changed in Itafele re-plans Tafel's week on the way back
+  await step('diet', async () => {
+    await p.getByLabel('Itafele, the township edition').click(); await p.waitForTimeout(1200);
+    await tab(/Settings/i); await p.getByRole('button', { name: /^Vegetarian$/ }).first().click(); await p.waitForTimeout(1200);
+    await tab(/The week/i); await p.getByLabel('Tafel', { exact: true }).click(); await p.waitForTimeout(1500);
+    await tab(/Groceries/i);
+    const t = await text(); const meat = ['Beef mince', 'Chicken breast', 'Chicken braai', 'Boerewors', 'Pork chops', 'Hake', 'Bacon', 'Lamb', 'Beef stewing', 'Tuna', 'Pilchards', 'Chicken livers'].filter(m => t.includes(m));
+    console.log('TAFEL after vegetarian set in Itafele, meat on list:', JSON.stringify(meat));
+  });
+
+  // 3. Spaza headline
+  await step('spaza', async () => {
+    await p.getByLabel('Itafele, the township edition').click(); await p.waitForTimeout(1200);
+    await p.getByLabel(/Spaza shop, no prices yet/).click(); await p.waitForTimeout(600);
+    await tab(/The week/i);
+    console.log('SPAZA headline:', (await text()).match(/GROCERIES THIS WEEK · [^R]*/i)?.[0]);
+  });
   console.log('ERRORS', JSON.stringify(errs));
   await b.close();
 })();
