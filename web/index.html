@@ -392,7 +392,7 @@ const INGREDIENTS = {
   white_bread:  I('White bread loaf (~20 slices)', 20, 'ea', 17.99, 'Bakery', 'g', 2.5, 75, 'white bread 700g'),
   margarine:    I('Margarine (500 g)', 500, 'g', 42.99, 'Dairy & eggs', 'd', 0.2, 540, 'margarine 500g'),
   soup_bones:   I('Beef soup bones', 1000, 'g', 64.99, 'Meat & fish', 'm', 12, 170, 'beef soup bones'),
-  soup_powder:  I('Packet soup mix (50 g)', 50, 'g', 10.99, 'Pantry', 'g', 8, 330, 'brown onion soup powder', true),
+  soup_powder:  I('Packet soup mix (50 g)', 50, 'g', 10.99, 'Pantry', 'gd', 8, 330, 'brown onion soup powder', true),
   chicken_gizzards: I('Chicken gizzards', 1000, 'g', 54.99, 'Meat & fish', 'c', 18, 95, 'chicken gizzards'),
 };
 
@@ -559,7 +559,7 @@ const RECIPES = [
   // Lunch (Itafile)
   RI('l_i_umphokoqo_amasi', 'Umphokoqo with amasi', 'lunch', 25, { maize_meal: 400, amasi: 1000 }, ['Bring 500 ml salted water to the boil and pour in the maize meal without stirring.', 'Cover and cook 5 min, then mix with a fork into crumbs and steam on low heat 15 min.', 'Cool and serve with cold amasi poured over.']),
   RI('l_i_amagwinya_polony', 'Amagwinya (vetkoek) with polony', 'lunch', 90, { flour: 400, yeast: 10, sugar: 15, oil: 80, polony: 200 }, ['Mix the flour, yeast, sugar, a pinch of salt and about 250 ml warm water into a soft dough; leave to rise 45 min.', 'Shape into 8 balls and fry in hot oil about 4 min a side until golden.', 'Split while warm and fill with sliced polony.']),
-  RI('l_i_spinach_potato', 'Spinach & potato with bread', 'lunch', 30, { potato: 800, spinach: 250, onion: 100, tomato: 200, curry: 5, oil: 20, bread: 8 }, ['Fry the onion with the curry powder, then add the cubed potato, tomato and 200 ml water.', 'Cover and simmer 15 min until the potato is soft.', 'Stir in the chopped spinach until wilted and serve with bread.']),
+  RI('l_i_spinach_potato', 'Spinach & potato with bread', 'lunch', 30, { potato: 800, spinach: 250, onion: 100, tomato: 200, curry: 5, oil: 20, white_bread: 8 }, ['Fry the onion with the curry powder, then add the cubed potato, tomato and 200 ml water.', 'Cover and simmer 15 min until the potato is soft.', 'Stir in the chopped spinach until wilted and serve with bread.']),
   RI('l_i_potato_polony', 'Potato & polony stew with bread', 'lunch', 30, { potato: 800, polony: 250, onion: 100, tomato_can: 1, curry: 5, oil: 15, white_bread: 8 }, ['Fry the onion with the curry powder, then add the cubed potato, tomatoes and 200 ml water.', 'Simmer 15 min, then add the cubed polony and cook 5 min more.', 'Serve with bread.']),
   RI('l_i_egg_tomato_pap', 'Egg & tomato with pap', 'lunch', 25, { eggs: 6, tomato: 400, onion: 100, oil: 15, maize_meal: 300 }, ['Cook stiff pap with the maize meal and about 800 ml water, 20 min.', 'Fry the onion, add the chopped tomato and cook 5 min.', 'Stir in the beaten eggs until just set and serve with the pap.']),
   RI('l_i_russians_chips', 'Russians, chips & atchar', 'lunch', 30, { russians: 400, potato: 800, oil: 60, atchar: 40 }, ['Cut the potatoes into chips, boil 5 min, then drain and dry.', 'Fry the chips in the oil until golden; fry the split russians in a pan.', 'Serve with a spoon of atchar.']),
@@ -1206,7 +1206,7 @@ function applySwap(plan, dayIdx, slot, recipeId, settings, cycle) {
 // What feeds the planner (store choice excluded: it only changes prices, not meals).
 function planInputsKey(settings, overrides) {
   // Store and favourites don't re-plan the current week; favourites shape the next plan.
-  const { store, favourites, pantry, sharePrices, ...rest } = mergeSettings(settings);
+  const { store, favourites, pantry, sharePrices, storeBy, ...rest } = mergeSettings(settings);
   // The pantry only shapes the plan when the household asks Tafel to use it up.
   return JSON.stringify([rest, rest.useUpPantry ? [...pantry].sort() : null, overrides || {}]);
 }
@@ -1253,10 +1253,17 @@ function ingredientLabel(id) {
 
 // Ingredients a household can tick off, by aisle. Staples (oil, flour, spices,
 // stock, sauces) are assumed to be in the cupboard, so they aren't listed.
-function pantryChoices() {
-  const groups = {};
+// Ingredients the edition's recipes use (township-only ones stay out of Tafel, and the other way round).
+function editionIngredients(settings) {
+  const ed = editionOf(settings), used = new Set();
+  for (const r of RECIPES) if (inEdition(r, ed)) for (const id of Object.keys(r.ing)) used.add(id);
+  for (const sn of SNACKS) for (const id of Object.keys(sn.ing)) used.add(id);
+  return used;
+}
+function pantryChoices(settings) {
+  const groups = {}, used = editionIngredients(settings);
   for (const [id, ing] of Object.entries(INGREDIENTS)) {
-    if (ing.staple) continue;
+    if (ing.staple || !used.has(id)) continue;
     (groups[ing.aisle] = groups[ing.aisle] || []).push({ id, name: ingredientLabel(id) });
   }
   return Object.keys(groups).sort().map(aisle => ({ aisle, items: groups[aisle].sort((a, b) => a.name.localeCompare(b.name)) }));
@@ -1395,7 +1402,7 @@ function shareText(list, plan, settings, url) {
   const meals = plan.days.reduce((n, d) => n + SHARE_SLOTS.filter(sl => d[sl]).length, 0);
   const plate = perPlate(list, plan, s);
   const dinners = plan.days.map(d => d.dinner && recipeById(d.dinner)).filter(Boolean).slice(0, 3).map(r => r.name.toLowerCase());
-  return `Our week on ${EDITIONS[editionOf(s)].name}: ${meals} meals for ${householdLabel(s).replace(/^1 adult$/, 'one')}, about R${Math.round(list.total)} at ${STORES[s.store].name.split(' /')[0]} (R${Math.round(plate)} a plate).`
+  return `Our week on ${EDITIONS[editionOf(s)].name}: ${meals} meals for ${householdLabel(s).replace(/^1 adult$/, 'one')}, about R${Math.round(list.total)} ${hasPriceEstimate(s.store) ? 'at ' + STORES[s.store].name.split(' /')[0] : 'at Shoprite prices'} (R${Math.round(plate)} a plate).`
     + (dinners.length ? ` Dinners include ${dinners.join(', ')}.` : '') + `\nSee the whole week and plan yours: ${url}`;
 }
 
