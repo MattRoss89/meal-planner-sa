@@ -7,10 +7,12 @@ const nonStaple = r => Object.keys(r.ing).filter(id => !C.INGREDIENTS[id].staple
 const ids = list => list.map(e => e.recipe.id);
 
 describe('cook from what you have', () => {
-  test('pantry choices cover every non-staple ingredient once, without pack sizes', () => {
+  test('pantry choices: each once, without pack sizes, and the two editions together cover every non-staple ingredient', () => {
     const all = C.pantryChoices().flatMap(g => g.items);
+    assert.equal(new Set(all.map(i => i.id)).size, all.length);
+    const both = new Set([...all, ...C.pantryChoices({ edition: 'itafele' }).flatMap(g => g.items)].map(i => i.id));
     const expected = Object.keys(C.INGREDIENTS).filter(id => !C.INGREDIENTS[id].staple);
-    assert.deepEqual(all.map(i => i.id).sort(), expected.sort());
+    assert.deepEqual([...both].sort(), expected.sort());
     for (const i of all) assert.doesNotMatch(i.name, /\(/, i.name);
     assert.equal(C.ingredientLabel('eggs'), 'Eggs');
   });

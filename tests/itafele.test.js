@@ -83,3 +83,27 @@ describe('comparison with an unpriced shop', () => {
     assert.equal(C.cheaperElsewhere(list, s), null);
   });
 });
+
+describe('review fixes', () => {
+  test('the share message says "at Shoprite prices" for a shop without estimates', () => {
+    const s = C.mergeSettings({ ...I, store: 'spaza' }), r = plan(s);
+    const txt = C.shareText(r.list, r.plan, s, 'https://x.test');
+    assert.match(txt, /at Shoprite prices/);
+    assert.doesNotMatch(txt, /at Spaza/);
+  });
+  test('each edition lists only the ingredients its recipes use', () => {
+    const t = new Set(C.pantryChoices({}).flatMap(g => g.items.map(i => i.id)));
+    const i = new Set(C.pantryChoices(I).flatMap(g => g.items.map(i => i.id)));
+    assert.ok(!t.has('chicken_feet') && !t.has('amasi'), 'no township-only ingredients in Tafel');
+    assert.ok(i.has('chicken_feet') && i.has('maize_meal'));
+    assert.ok(!i.has('hake') || C.RECIPES.some(r => C.inEdition(r, 'itafele') && r.ing.hake));
+  });
+});
+
+describe('switching back keeps the week', () => {
+  test('a round trip through the other edition doesn\'t change the plan inputs', () => {
+    const s0 = C.mergeSettings({ store: 'pnp' });
+    const back = C.switchEdition(C.switchEdition(s0, 'itafele'), 'tafel');
+    assert.equal(C.planInputsKey(back, {}), C.planInputsKey(s0, {}));
+  });
+});

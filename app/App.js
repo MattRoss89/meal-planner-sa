@@ -18,7 +18,7 @@ import {
   recipeById, recipeNutrition, dayNutrition, generatePlan, alternatives, applySwap, storeSearchUrl,
   pantryChoices, cookFromPantry, placeRecipe, COOK_TIMES, canLeaveOut, standInQty,
   PRICE_NOTE, perPlate, activeSpecials, useItUp, buildPaydayList, paydayAsText, LEFTOVER,
-  encodePlan, decodePlan, shareText, reminderCalendarUrl, reminderICS, specialsNote, toggleKeep, keepLeftover, cheaperElsewhere, regularPrice, EDITIONS, switchEdition, hasPriceEstimate,
+  encodePlan, decodePlan, shareText, reminderCalendarUrl, reminderICS, specialsNote, toggleKeep, keepLeftover, cheaperElsewhere, regularPrice, EDITIONS, switchEdition, hasPriceEstimate, editionIngredients,
 } from './src/core';
 import {
   firebaseReady, watchUser, signInWithGoogleWeb, signInWithGoogleIdToken, signOut,
@@ -124,7 +124,7 @@ function Summary({ list, settings, plan, rawFeed, plus, onPlus }) {
   const plate = plan ? perPlate(list, plan, settings) : 0;
   const onSpecial = !plus ? activeSpecials(settings.store, rawFeed).length : 0;
   return <View style={{ paddingTop: 22, gap: 10 }}>
-    <T muted size={11} style={{ letterSpacing: 1.8, textTransform: 'uppercase' }}>Groceries this week · {shortStore(settings.store)}</T>
+    <T muted size={11} style={{ letterSpacing: 1.8, textTransform: 'uppercase' }}>Groceries this week · {hasPriceEstimate(settings.store, rawFeed) ? shortStore(settings.store) : `${shortStore(settings.store)}, at Shoprite prices`}</T>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
         <H size={58} style={{ letterSpacing: -1, lineHeight: 58 }}>{money(total)}</H><T muted size={14}>of {money(b)}</T>
@@ -345,7 +345,9 @@ function ListScreen({ data, update, priceFeed, rawFeed, plus, openSheet, toast }
         </View>;
       })}
     </View>}
-    <T muted size={13} style={{ marginTop: 14 }}>{rawFeed?.updatedAt ? `Prices checked ${new Date(rawFeed.updatedAt).toLocaleDateString('en-ZA', { day: 'numeric', month: 'long' })}. ` : 'Prices are estimates until the first monthly refresh. '}{PRICE_NOTE} {plus ? specialsNote(rawFeed, s) : ''} Tafel isn't affiliated with any retailer. Store accounts can't be linked because Sixty60, PnP asap! and Woolworths Dash don't offer that to other apps, so each item links to the store's own search.</T>
+    <T muted size={13} style={{ marginTop: 14 }}>{rawFeed?.updatedAt ? `Prices checked ${new Date(rawFeed.updatedAt).toLocaleDateString('en-ZA', { day: 'numeric', month: 'long' })}. ` : 'Prices are estimates until the first monthly refresh. '}{s.edition === 'itafele'
+      ? "Prices are Shoprite estimates. We don't have Usave, Boxer or spaza prices yet, so for those shops type what you pay under Settings, Your prices, and every total uses it. Itafele isn't affiliated with any shop."
+      : `${PRICE_NOTE} ${plus ? specialsNote(rawFeed, s) : ''} Tafel isn't affiliated with any retailer. Store accounts can't be linked because Sixty60, PnP asap! and Woolworths Dash don't offer that to other apps, so each item links to the store's own search.`}</T>
   </View>;
 }
 
@@ -525,15 +527,15 @@ function SettingsScreen({ data, update, priceFeed, user, onSignOut, ent, billing
         </View>; })}</View>}
     </Section>
     <Section title="Your prices" lead="Base prices are Checkers. Type what you actually pay and the plan will use it.">
-      {user && <SwitchRow title="Help improve Tafel's prices" sub="Send the prices you type here, anonymously (item, price, store and date only), so everyone's estimates get closer to what people really pay." value={s.sharePrices} onChange={v => update(d => { d.settings.sharePrices = v; })} />}
+      {user && <SwitchRow title="Help improve price estimates" sub="Send the prices you type here, anonymously (item, price, store and date only), so everyone's estimates get closer to what people really pay." value={s.sharePrices} onChange={v => update(d => { d.settings.sharePrices = v; })} />}
       <View style={{ borderWidth: 1, borderColor: t.line, borderRadius: 0, overflow: 'hidden' }}>
-        {Object.entries(INGREDIENTS).sort((a, c) => a[1].aisle.localeCompare(c[1].aisle)).map(([id, ing]) => {
+        {Object.entries(INGREDIENTS).filter(([id]) => editionIngredients(s).has(id) || data.overrides[id] != null).sort((a, c) => a[1].aisle.localeCompare(c[1].aisle)).map(([id, ing]) => {
           const head = ing.aisle !== aisle ? (aisle = ing.aisle) : null;
           return <View key={id}>
             {head && <T muted size={13} font="bold" style={{ paddingHorizontal: 12, paddingTop: 12, paddingBottom: 4 }}>{head}</T>}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 6, borderTopWidth: head ? 0 : 1, borderColor: t.line }}>
               <T size={14} style={{ flex: 1 }}>{ing.name}</T>
-              <View style={{ width: 110 }}><NumInput align="right" value={data.overrides[id]} placeholder={regularPrice(id, 'checkers', priceFeed).toFixed(2)} onChange={v => { update(d => { if (v === '') delete d.overrides[id]; else d.overrides[id] = Number(v); }); if (v !== '' && s.sharePrices) reportPrice(user, id, Number(v), s.store); }} /></View>
+              <View style={{ width: 110 }}><NumInput align="right" value={data.overrides[id]} placeholder={regularPrice(id, hasPriceEstimate(s.store, priceFeed) ? s.store : 'shoprite', priceFeed).toFixed(2)} onChange={v => { update(d => { if (v === '') delete d.overrides[id]; else d.overrides[id] = Number(v); }); if (v !== '' && s.sharePrices) reportPrice(user, id, Number(v), s.store); }} /></View>
             </View>
           </View>;
         })}
@@ -561,7 +563,7 @@ function CookScreen({ data, update, priceFeed, openSheet }) {
   const have = new Set(s.pantry);
   const toggle = id => update(d => { const a = d.settings.pantry; const i = a.indexOf(id); if (i >= 0) a.splice(i, 1); else a.push(id); });
   const query = q.trim().toLowerCase();
-  const groups = pantryChoices().map(g => ({ ...g, items: query ? g.items.filter(i => i.name.toLowerCase().includes(query)) : g.items })).filter(g => g.items.length);
+  const groups = pantryChoices(s).map(g => ({ ...g, items: query ? g.items.filter(i => i.name.toLowerCase().includes(query)) : g.items })).filter(g => g.items.length);
   const res = cookFromPantry(s.pantry, s, priceFeed, data.overrides, mins);
   const found = res.ready.length + res.almost.length + res.close.length;
   return <View>
@@ -686,7 +688,7 @@ function Sheet({ sheet, data, update, priceFeed, close, toast, cyc, openSheet, p
   } else if (sheet.type === 'share') {
     const list = buildList(data.plan, s, priceFeed, data.overrides);
     const msg = shareText(list, data.plan, s, shareUrl(data.plan, s.edition));
-    body = <><H size={22}>Share this week</H><T muted size={14} style={{ marginBottom: 12 }}>Send your plan to someone. The link opens your week in Tafel, sized for their household and diet.</T>
+    body = <><H size={22}>Share this week</H><T muted size={14} style={{ marginBottom: 12 }}>Send your plan to someone. The link opens your week in {EDITIONS[s.edition || 'tafel'].name}, sized for their household and diet.</T>
       <View style={{ backgroundColor: t.bg, padding: 12, marginBottom: 14 }}><T size={14}>{msg}</T></View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         <Btn kind="primary" title="Send on WhatsApp" onPress={() => { Linking.openURL(`https://wa.me/?text=${encodeURIComponent(msg)}`); track('plan_shared', { via: 'whatsapp' }); }} />
@@ -913,25 +915,30 @@ function Main() {
   const openSheet = sh => { setSheet(sh); if (sh?.type === 'plus') track('plus_viewed', { kind: ent.kind }); };
   // Switch between Tafel and Itafele. Each edition keeps its own week, kept meals and ticks;
   // household, budget and diet are shared, and each edition remembers its own shop.
+  // Typed prices belong to an edition too (a spaza price shouldn't change Tafel's totals).
+  // A saved week is re-planned if the shared settings (household, diet, meals) changed since.
   const switchTo = (ed, then) => setData(prev => {
-    if ((prev.settings.edition || 'tafel') === ed) return then ? then(prev) : prev;
+    if ((prev.settings.edition || 'tafel') === ed) { if (!then) return prev; const n = then(prev); if (n !== prev) saveState(user, n); return n; }
     const from = prev.settings.edition || 'tafel';
     const settings = switchEdition(prev.settings, ed);
     const saved = (prev.editions || {})[ed];
-    const editions = { ...(prev.editions || {}), [from]: { plan: prev.plan, locked: prev.locked, checked: prev.checked } };
-    let next = { ...prev, settings, editions, plan: saved?.plan, locked: validLocks(saved?.locked || {}, settings), checked: saved?.checked || {} };
-    if (!next.plan) next.plan = generatePlan(forPlan(settings, plusRef.current), feedFor(priceFeed, plusRef.current), prev.overrides, { locked: next.locked, cycle: plusRef.current ? cycleWeek(cycleRef.current, weekStart()) : null }).plan;
+    const editions = { ...(prev.editions || {}), [from]: { plan: prev.plan, locked: prev.locked, checked: prev.checked, overrides: prev.overrides, key: planInputsKey(prev.settings, prev.overrides) } };
+    const overrides = saved?.overrides || {};
+    let next = { ...prev, settings, editions, overrides, plan: saved?.plan, locked: validLocks(saved?.locked || {}, settings), checked: saved?.checked || {} };
+    if (!next.plan || saved.key !== planInputsKey(settings, overrides)) {
+      next.plan = generatePlan(forPlan(settings, plusRef.current), feedFor(priceFeed, plusRef.current), overrides, { locked: next.locked, cycle: plusRef.current ? cycleWeek(cycleRef.current, weekStart()) : null }).plan;
+      if (saved?.plan) next.checked = {};
+    }
     if (then) next = then(next);
     saveState(user, next); track('edition_switched', { to: ed });
     return next;
   });
   const adopt = () => {
-    switchTo(incomingEdition, prev => {
-      const plan = decodePlan(incoming, forPlan(prev.settings, plus), cyc, feedFor(priceFeed, plus));
-      if (!plan) { setTimeout(() => toast('That shared week didn\'t open. Ask for a new link.'), 0); return prev; }
-      return { ...prev, plan, locked: {}, checked: {} };
-    });
-    setIncoming(null); setTab('plan'); toast('Shared week added'); track('shared_plan_adopted');
+    const plan = data && decodePlan(incoming, forPlan(switchEdition(data.settings, incomingEdition), plus), cyc, feedFor(priceFeed, plus));
+    setIncoming(null);
+    if (!plan) { toast('That shared week didn\'t open. Ask for a new link.'); return; }
+    switchTo(incomingEdition, prev => ({ ...prev, plan, locked: {}, checked: {} }));
+    setTab('plan'); toast('Shared week added'); track('shared_plan_adopted');
   };
   let gate = null;
   if (firebaseReady && user === undefined) gate = <ActivityIndicator style={{ marginTop: 80 }} color={theme.accent} />;
@@ -959,7 +966,7 @@ function Main() {
           <EditionSwitch edition={edition} onSwitch={ed => switchTo(ed)} />
           <T muted size={12.5} numberOfLines={1} style={{ marginTop: 10 }}>{householdLabel(s)} · {money(s.weeklyBudget)} a week{s.diets.length ? ' · ' + s.diets.map(d => DIETS[d].label.toLowerCase()).join(', ') : ''}</T>
           {incoming && <View style={{ backgroundColor: theme.accentSoft, padding: 14, marginBottom: 8, gap: 10 }}>
-            <T size={14.5}>Someone shared their week of meals with you. Use it as your plan? It's sized for your household and diet, and replaces this week's plan.</T>
+            <T size={14.5}>Someone shared their {EDITIONS[incomingEdition].name} week of meals with you. Use it as your plan? It's sized for your household and diet, and replaces this week's plan{incomingEdition !== edition ? `, and switches you to ${EDITIONS[incomingEdition].name}` : ''}.</T>
             <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}><Btn kind="primary" title="Use this week" onPress={adopt} /><Btn kind="ghost" title="No thanks" onPress={() => setIncoming(null)} /></View>
           </View>}
           {ent.kind === 'trial' && ent.daysLeft <= 7 && <TouchableOpacity onPress={() => openSheet({ type: 'plus' })} style={{ backgroundColor: theme.accentSoft, paddingVertical: 10, paddingHorizontal: 14, marginBottom: 4 }}>
