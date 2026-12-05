@@ -1,0 +1,28 @@
+name: Check Itafele
+on:
+  push:
+    branches: [diag-itafele]
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Build web app in guest mode (no sign-in)
+        working-directory: app
+        run: |
+          sed -i "s/apiKey: '[^']*'/apiKey: 'YOUR_DIAG'/" src/config.js
+          npm ci --no-audit --no-fund --legacy-peer-deps
+          npx expo export -p web
+      - name: Run browser check
+        run: |
+          npm i --no-save playwright@1.49.1 >/dev/null 2>&1
+          npx playwright install --with-deps chromium >/dev/null 2>&1
+          (cd app/dist && python3 -m http.server 8080 >/dev/null 2>&1 &)
+          sleep 2
+          node scripts/diag-itafele.cjs
+      - uses: actions/upload-artifact@v4
+        with: { name: diag, path: it-*.png }
