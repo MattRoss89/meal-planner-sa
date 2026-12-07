@@ -22,9 +22,10 @@ export const STORES = {
 // ---------- Editions ----------
 // Tafel is the original planner. Itafele (isiXhosa for "table", spelt as it sounds) is the township
 // edition: the same planner with its own recipes and township shops.
+// `say` is the spoken form under the wordmark, syllable by syllable with the stressed one marked.
 export const EDITIONS = {
-  tafel:   { name: 'Tafel',   stores: ['shoprite', 'checkers', 'pnp', 'spar', 'woolworths'], defaultStore: 'checkers' },
-  itafele: { name: 'Itafele', stores: ['shoprite', 'usave', 'boxer', 'spaza'], defaultStore: 'shoprite' },
+  tafel:   { name: 'Tafel',   say: '[ˈta-fəl]',   stores: ['shoprite', 'checkers', 'pnp', 'spar', 'woolworths'], defaultStore: 'checkers' },
+  itafele: { name: 'Itafele', say: '[i-ta-ˈfe-le]', stores: ['shoprite', 'usave', 'boxer', 'spaza'], defaultStore: 'shoprite' },
 };
 export const editionOf = s => EDITIONS[s && s.edition] ? s.edition : 'tafel';
 // A shop whose prices we can estimate (from the feed's or the built-in store index).

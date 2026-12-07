@@ -954,13 +954,17 @@ function Main() {
           {wide ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 24, paddingTop: 18, paddingBottom: 10, marginHorizontal: -16, paddingHorizontal: 16, borderBottomWidth: 1, borderColor: theme.rule }}>
             <View style={{ gap: 2 }}>
               <T font="semi" size={15} accessibilityRole="header" style={{ letterSpacing: 6.3 }}>{EDITIONS[edition].name.toUpperCase()}</T>
+              <T muted size={10.5} style={{ letterSpacing: 0.8 }}>{EDITIONS[edition].say}</T>
               <T muted size={11} style={{ letterSpacing: 1.4, textTransform: 'uppercase' }}>{weekRange()}</T>
             </View>
             <TabBar tab={tab} setTab={setTab} wide />
           </View>
           : <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingTop: 6, paddingBottom: 6, marginHorizontal: -16, paddingHorizontal: 16, borderBottomWidth: 1, borderColor: theme.rule }}>
             <T muted size={11.5} numberOfLines={1} style={{ flex: 1, letterSpacing: 1.4, textTransform: 'uppercase' }}>{weekRange()}</T>
-            <T font="semi" size={15} accessibilityRole="header" style={{ letterSpacing: 6.3, marginRight: -6.3 }}>{EDITIONS[edition].name.toUpperCase()}</T>
+            <View style={{ alignItems: 'center', gap: 1 }}>
+              <T font="semi" size={15} accessibilityRole="header" style={{ letterSpacing: 6.3, marginRight: -6.3 }}>{EDITIONS[edition].name.toUpperCase()}</T>
+              <T muted size={10} style={{ letterSpacing: 0.8 }}>{EDITIONS[edition].say}</T>
+            </View>
             <View style={{ flex: 1, alignItems: 'flex-end' }}><IconBtn name="settings" label="Settings" onPress={() => setTab('settings')} /></View>
           </View>}
           <EditionSwitch edition={edition} onSwitch={ed => switchTo(ed)} />
