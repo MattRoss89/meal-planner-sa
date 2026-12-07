@@ -193,5 +193,46 @@
       "price": 41.99,
       "pack": 250
     }
+  },
+  "specials": {
+    "pasta": [
+      {
+        "store": "pnp",
+        "price": 12.99,
+        "until": "2026-12-13",
+        "label": "PnP Festive Specials – no name spaghetti"
+      }
+    ],
+    "bread": [
+      {
+        "store": "pnp",
+        "price": 14.99,
+        "until": "2026-12-13",
+        "label": "PnP Festive Specials – Blue Ribbon brown 700g"
+      }
+    ],
+    "eggs": [
+      {
+        "store": "pnp",
+        "price": 41.99,
+        "until": "2026-12-13",
+        "label": "PnP Festive Specials – no name large eggs 30s (scaled)"
+      }
+    ],
+    "maize_meal": [
+      {
+        "store": "pnp",
+        "price": 20.0,
+        "until": "2026-12-13",
+        "label": "PnP Festive Specials – Ubuntu super maize 10kg (scaled)"
+      }
+    ]
+  },
+  "specialsChecked": {
+    "checkers": false,
+    "pnp": true,
+    "shoprite": false,
+    "woolworths": false,
+    "spar": false
   }
 }
