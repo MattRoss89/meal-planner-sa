@@ -195,44 +195,142 @@
     }
   },
   "specials": {
-    "pasta": [
+    "maize_meal": [
       {
-        "store": "pnp",
-        "price": 12.99,
-        "until": "2026-12-13",
-        "label": "PnP Festive Specials – no name spaghetti"
+        "store": "checkers",
+        "price": 29.99,
+        "until": "2026-12-27",
+        "label": "White Star super maize meal 2.5kg"
+      },
+      {
+        "store": "shoprite",
+        "price": 17.5,
+        "until": "2026-12-27",
+        "label": "Ritebrand super maize meal 10kg (scaled)"
       }
     ],
-    "bread": [
+    "pasta": [
       {
-        "store": "pnp",
-        "price": 14.99,
-        "until": "2026-12-13",
-        "label": "PnP Festive Specials – Blue Ribbon brown 700g"
+        "store": "shoprite",
+        "price": 11.0,
+        "until": "2026-12-20",
+        "label": "Pasta Joy spaghetti 500g"
+      }
+    ],
+    "oil": [
+      {
+        "store": "shoprite",
+        "price": 74.99,
+        "until": "2026-12-27",
+        "label": "Sunfoil sunflower oil 2L"
+      },
+      {
+        "store": "woolworths",
+        "price": 71.99,
+        "until": "2026-12-20",
+        "label": "Woolworths sunflower oil 2L (Gauteng & inland)"
       }
     ],
     "eggs": [
       {
-        "store": "pnp",
-        "price": 41.99,
-        "until": "2026-12-13",
-        "label": "PnP Festive Specials – no name large eggs 30s (scaled)"
+        "store": "shoprite",
+        "price": 35.4,
+        "until": "2026-12-20",
+        "label": "Large eggs 30s (scaled)"
+      },
+      {
+        "store": "spar",
+        "price": 48.0,
+        "until": "2026-12-20",
+        "label": "SPAR large eggs 60s (scaled)"
       }
     ],
-    "maize_meal": [
+    "milk": [
       {
-        "store": "pnp",
-        "price": 20.0,
-        "until": "2026-12-13",
-        "label": "PnP Festive Specials – Ubuntu super maize 10kg (scaled)"
+        "store": "shoprite",
+        "price": 29.99,
+        "until": "2026-12-27",
+        "label": "Douglasdale fresh full cream 2L"
+      },
+      {
+        "store": "spar",
+        "price": 31.99,
+        "until": "2026-12-20",
+        "label": "SPAR extra shelf life milk 2L"
+      }
+    ],
+    "chakalaka": [
+      {
+        "store": "checkers",
+        "price": 18.99,
+        "until": "2026-12-27",
+        "label": "KOO chakalaka 410g"
+      },
+      {
+        "store": "shoprite",
+        "price": 18.99,
+        "until": "2026-12-27",
+        "label": "KOO chakalaka 410g"
+      },
+      {
+        "store": "spar",
+        "price": 18.99,
+        "until": "2026-12-20",
+        "label": "KOO chakalaka 410g"
+      }
+    ],
+    "chicken_pieces": [
+      {
+        "store": "shoprite",
+        "price": 85.71,
+        "until": "2026-12-27",
+        "label": "Goldi frozen mixed portions 3.5kg (scaled)"
+      },
+      {
+        "store": "spar",
+        "price": 95.0,
+        "until": "2026-12-20",
+        "label": "SPAR IQF chicken mixed portions 4kg (scaled)"
+      }
+    ],
+    "rice": [
+      {
+        "store": "shoprite",
+        "price": 39.98,
+        "until": "2027-01-03",
+        "label": "Spekko parboiled rice 1kg (scaled)"
+      }
+    ],
+    "cheese": [
+      {
+        "store": "spar",
+        "price": 56.47,
+        "until": "2026-12-20",
+        "label": "SPAR prepacked cheese 850g (scaled)"
+      }
+    ],
+    "flour": [
+      {
+        "store": "woolworths",
+        "price": 32.99,
+        "until": "2026-12-20",
+        "label": "Woolworths cake wheat flour 2.5kg (Gauteng & inland)"
+      }
+    ],
+    "boerewors": [
+      {
+        "store": "woolworths",
+        "price": 99.99,
+        "until": "2026-12-20",
+        "label": "Woolworths farmstyle/pork boerewors per kg (Gauteng & inland)"
       }
     ]
   },
   "specialsChecked": {
-    "checkers": false,
-    "pnp": true,
-    "shoprite": false,
-    "woolworths": false,
-    "spar": false
+    "checkers": true,
+    "pnp": false,
+    "shoprite": true,
+    "woolworths": true,
+    "spar": true
   }
 }
