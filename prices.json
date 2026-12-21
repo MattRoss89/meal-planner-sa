@@ -195,68 +195,116 @@
     }
   },
   "specials": {
-    "maize_meal": [
+    "chicken_pieces": [
       {
         "store": "checkers",
-        "price": 29.99,
+        "price": 78.57,
         "until": "2026-12-27",
-        "label": "White Star super maize meal 2.5kg"
+        "label": "Grain Field frozen mixed chicken portions 4.2kg (scaled)"
       },
       {
-        "store": "shoprite",
-        "price": 17.5,
+        "store": "spar",
+        "price": 76.0,
         "until": "2026-12-27",
-        "label": "Ritebrand super maize meal 10kg (scaled)"
-      }
-    ],
-    "pasta": [
-      {
-        "store": "shoprite",
-        "price": 11.0,
-        "until": "2026-12-20",
-        "label": "Pasta Joy spaghetti 500g"
-      }
-    ],
-    "oil": [
-      {
-        "store": "shoprite",
-        "price": 74.99,
-        "until": "2026-12-27",
-        "label": "Sunfoil sunflower oil 2L"
-      },
-      {
-        "store": "woolworths",
-        "price": 71.99,
-        "until": "2026-12-20",
-        "label": "Woolworths sunflower oil 2L (Gauteng & inland)"
+        "label": "SPAR frozen chicken mixed portions 5kg (scaled)"
       }
     ],
     "eggs": [
       {
-        "store": "shoprite",
-        "price": 35.4,
-        "until": "2026-12-20",
-        "label": "Large eggs 30s (scaled)"
+        "store": "pnp",
+        "price": 40.79,
+        "until": "2026-12-27",
+        "label": "PnP no name large eggs 30s (scaled)"
       },
       {
-        "store": "spar",
-        "price": 48.0,
-        "until": "2026-12-20",
-        "label": "SPAR large eggs 60s (scaled)"
+        "store": "shoprite",
+        "price": 41.25,
+        "until": "2026-12-27",
+        "label": "Large eggs 48s (scaled)"
       }
     ],
     "milk": [
       {
+        "store": "checkers",
+        "price": 29.99,
+        "until": "2026-12-27",
+        "label": "Douglasdale fresh full cream/low fat milk 2L"
+      },
+      {
+        "store": "pnp",
+        "price": 29.99,
+        "until": "2026-12-27",
+        "label": "Clover fresh milk 2L"
+      },
+      {
         "store": "shoprite",
         "price": 29.99,
         "until": "2026-12-27",
-        "label": "Douglasdale fresh full cream 2L"
+        "label": "Douglasdale fresh full cream milk 2L"
+      }
+    ],
+    "bread": [
+      {
+        "store": "pnp",
+        "price": 14.99,
+        "until": "2026-12-27",
+        "label": "Blue Ribbon classic sliced brown bread 700g"
+      },
+      {
+        "store": "shoprite",
+        "price": 14.99,
+        "until": "2026-12-27",
+        "label": "Sunbake brown sliced bread 700g"
+      }
+    ],
+    "rolls": [
+      {
+        "store": "pnp",
+        "price": 17.99,
+        "until": "2026-12-27",
+        "label": "PnP hot dog rolls 6s"
+      }
+    ],
+    "maize_meal": [
+      {
+        "store": "pnp",
+        "price": 30.0,
+        "until": "2026-12-27",
+        "label": "White Star super maize meal 5kg (scaled)"
+      },
+      {
+        "store": "shoprite",
+        "price": 25.0,
+        "until": "2026-12-27",
+        "label": "Super White super maize meal 5kg (scaled)"
       },
       {
         "store": "spar",
-        "price": 31.99,
-        "until": "2026-12-20",
-        "label": "SPAR extra shelf life milk 2L"
+        "price": 25.0,
+        "until": "2026-12-27",
+        "label": "Iwisa or Super Sun super maize meal 5kg (scaled)"
+      }
+    ],
+    "flour": [
+      {
+        "store": "checkers",
+        "price": 32.99,
+        "until": "2026-12-27",
+        "label": "Snowflake cake wheat flour 2.5kg"
+      },
+      {
+        "store": "shoprite",
+        "price": 32.99,
+        "until": "2026-12-27",
+        "label": "Snowflake cake wheat flour 2.5kg"
+      }
+    ],
+    "mayo": [
+      {
+        "store": "shoprite",
+        "price": 39.99,
+        "until": "2026-12-27",
+        "label": "Crosse & Blackwell tangy mayonnaise 750g"
       }
     ],
     "chakalaka": [
@@ -275,62 +323,30 @@
       {
         "store": "spar",
         "price": 18.99,
-        "until": "2026-12-20",
+        "until": "2026-12-27",
         "label": "KOO chakalaka 410g"
       }
     ],
-    "chicken_pieces": [
+    "baked_beans": [
       {
         "store": "shoprite",
-        "price": 85.71,
+        "price": 16.39,
         "until": "2026-12-27",
-        "label": "Goldi frozen mixed portions 3.5kg (scaled)"
+        "label": "KOO baked beans in tomato sauce 400g (scaled)"
       },
       {
         "store": "spar",
-        "price": 95.0,
-        "until": "2026-12-20",
-        "label": "SPAR IQF chicken mixed portions 4kg (scaled)"
-      }
-    ],
-    "rice": [
-      {
-        "store": "shoprite",
-        "price": 39.98,
-        "until": "2027-01-03",
-        "label": "Spekko parboiled rice 1kg (scaled)"
-      }
-    ],
-    "cheese": [
-      {
-        "store": "spar",
-        "price": 56.47,
-        "until": "2026-12-20",
-        "label": "SPAR prepacked cheese 850g (scaled)"
-      }
-    ],
-    "flour": [
-      {
-        "store": "woolworths",
-        "price": 32.99,
-        "until": "2026-12-20",
-        "label": "Woolworths cake wheat flour 2.5kg (Gauteng & inland)"
-      }
-    ],
-    "boerewors": [
-      {
-        "store": "woolworths",
-        "price": 99.99,
-        "until": "2026-12-20",
-        "label": "Woolworths farmstyle/pork boerewors per kg (Gauteng & inland)"
+        "price": 16.39,
+        "until": "2026-12-27",
+        "label": "KOO baked beans in tomato sauce 400g (scaled)"
       }
     ]
   },
   "specialsChecked": {
     "checkers": true,
-    "pnp": false,
+    "pnp": true,
     "shoprite": true,
-    "woolworths": true,
+    "woolworths": false,
     "spar": true
   }
 }
