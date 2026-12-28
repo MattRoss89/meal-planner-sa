@@ -197,155 +197,49 @@
   "specials": {
     "chicken_pieces": [
       {
-        "store": "checkers",
-        "price": 78.57,
-        "until": "2026-12-27",
-        "label": "Grain Field frozen mixed chicken portions 4.2kg (scaled)"
-      },
-      {
         "store": "spar",
-        "price": 76.0,
-        "until": "2026-12-27",
-        "label": "SPAR frozen chicken mixed portions 5kg (scaled)"
-      }
-    ],
-    "eggs": [
-      {
-        "store": "pnp",
-        "price": 40.79,
-        "until": "2026-12-27",
-        "label": "PnP no name large eggs 30s (scaled)"
-      },
-      {
-        "store": "shoprite",
-        "price": 41.25,
-        "until": "2026-12-27",
-        "label": "Large eggs 48s (scaled)"
+        "price": 80.0,
+        "until": "2027-01-03",
+        "label": "SPAR frozen chicken mixed portions 4kg (scaled)"
       }
     ],
     "milk": [
       {
-        "store": "checkers",
+        "store": "spar",
         "price": 29.99,
-        "until": "2026-12-27",
-        "label": "Douglasdale fresh full cream/low fat milk 2L"
-      },
-      {
-        "store": "pnp",
-        "price": 29.99,
-        "until": "2026-12-27",
+        "until": "2027-01-03",
         "label": "Clover fresh milk 2L"
-      },
+      }
+    ],
+    "cheese": [
       {
-        "store": "shoprite",
+        "store": "spar",
+        "price": 62.5,
+        "until": "2027-01-03",
+        "label": "Clover cheese assorted 800g (scaled)"
+      }
+    ],
+    "rice": [
+      {
+        "store": "spar",
         "price": 29.99,
-        "until": "2026-12-27",
-        "label": "Douglasdale fresh full cream milk 2L"
-      }
-    ],
-    "bread": [
-      {
-        "store": "pnp",
-        "price": 14.99,
-        "until": "2026-12-27",
-        "label": "Blue Ribbon classic sliced brown bread 700g"
-      },
-      {
-        "store": "shoprite",
-        "price": 14.99,
-        "until": "2026-12-27",
-        "label": "Sunbake brown sliced bread 700g"
-      }
-    ],
-    "rolls": [
-      {
-        "store": "pnp",
-        "price": 17.99,
-        "until": "2026-12-27",
-        "label": "PnP hot dog rolls 6s"
+        "until": "2027-01-03",
+        "label": "Spekko long grain parboiled rice 2kg"
       }
     ],
     "maize_meal": [
       {
-        "store": "pnp",
-        "price": 30.0,
-        "until": "2026-12-27",
+        "store": "spar",
+        "price": 26.5,
+        "until": "2027-01-03",
         "label": "White Star super maize meal 5kg (scaled)"
-      },
-      {
-        "store": "shoprite",
-        "price": 25.0,
-        "until": "2026-12-27",
-        "label": "Super White super maize meal 5kg (scaled)"
-      },
-      {
-        "store": "spar",
-        "price": 25.0,
-        "until": "2026-12-27",
-        "label": "Iwisa or Super Sun super maize meal 5kg (scaled)"
-      }
-    ],
-    "flour": [
-      {
-        "store": "checkers",
-        "price": 32.99,
-        "until": "2026-12-27",
-        "label": "Snowflake cake wheat flour 2.5kg"
-      },
-      {
-        "store": "shoprite",
-        "price": 32.99,
-        "until": "2026-12-27",
-        "label": "Snowflake cake wheat flour 2.5kg"
-      }
-    ],
-    "mayo": [
-      {
-        "store": "shoprite",
-        "price": 39.99,
-        "until": "2026-12-27",
-        "label": "Crosse & Blackwell tangy mayonnaise 750g"
-      }
-    ],
-    "chakalaka": [
-      {
-        "store": "checkers",
-        "price": 18.99,
-        "until": "2026-12-27",
-        "label": "KOO chakalaka 410g"
-      },
-      {
-        "store": "shoprite",
-        "price": 18.99,
-        "until": "2026-12-27",
-        "label": "KOO chakalaka 410g"
-      },
-      {
-        "store": "spar",
-        "price": 18.99,
-        "until": "2026-12-27",
-        "label": "KOO chakalaka 410g"
-      }
-    ],
-    "baked_beans": [
-      {
-        "store": "shoprite",
-        "price": 16.39,
-        "until": "2026-12-27",
-        "label": "KOO baked beans in tomato sauce 400g (scaled)"
-      },
-      {
-        "store": "spar",
-        "price": 16.39,
-        "until": "2026-12-27",
-        "label": "KOO baked beans in tomato sauce 400g (scaled)"
       }
     ]
   },
   "specialsChecked": {
-    "checkers": true,
-    "pnp": true,
-    "shoprite": true,
+    "checkers": false,
+    "pnp": false,
+    "shoprite": false,
     "woolworths": false,
     "spar": true
   }
