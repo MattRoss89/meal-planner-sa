@@ -195,15 +195,13 @@
     }
   },
   "specials": {
-    "chicken_pieces": [
-      {
-        "store": "spar",
-        "price": 80.0,
-        "until": "2027-01-03",
-        "label": "SPAR frozen chicken mixed portions 4kg (scaled)"
-      }
-    ],
     "milk": [
+      {
+        "store": "checkers",
+        "price": 29.99,
+        "until": "2027-01-03",
+        "label": "Fair Cape Ecofresh full cream milk 2L"
+      },
       {
         "store": "spar",
         "price": 29.99,
@@ -211,36 +209,160 @@
         "label": "Clover fresh milk 2L"
       }
     ],
+    "eggs": [
+      {
+        "store": "pnp",
+        "price": 38.99,
+        "until": "2027-01-03",
+        "label": "Humpty Dumpty large eggs 30 (scaled)"
+      }
+    ],
     "cheese": [
+      {
+        "store": "pnp",
+        "price": 66.66,
+        "until": "2027-01-03",
+        "label": "Lancewood cheddar 600g (scaled)"
+      },
+      {
+        "store": "woolworths",
+        "price": 72.94,
+        "until": "2027-01-03",
+        "label": "Woolworths bulk cheddar 850g (scaled)"
+      },
       {
         "store": "spar",
         "price": 62.5,
         "until": "2027-01-03",
-        "label": "Clover cheese assorted 800g (scaled)"
+        "label": "Clover vacuum packed cheese 800g (scaled)"
+      }
+    ],
+    "boerewors": [
+      {
+        "store": "pnp",
+        "price": 99.99,
+        "until": "2027-01-03",
+        "label": "PnP bulk farmstyle boerewors per kg"
       }
     ],
     "rice": [
       {
-        "store": "spar",
-        "price": 29.99,
+        "store": "checkers",
+        "price": 34.99,
         "until": "2027-01-03",
-        "label": "Spekko long grain parboiled rice 2kg"
-      }
-    ],
-    "maize_meal": [
+        "label": "Tastic long grain parboiled rice 2kg"
+      },
       {
         "store": "spar",
-        "price": 26.5,
+        "price": 34.99,
         "until": "2027-01-03",
-        "label": "White Star super maize meal 5kg (scaled)"
+        "label": "Tastic long grain parboiled rice 2kg"
+      }
+    ],
+    "pasta": [
+      {
+        "store": "spar",
+        "price": 14.99,
+        "until": "2027-01-03",
+        "label": "Fatti's & Moni's spaghetti 500g"
+      }
+    ],
+    "baked_beans": [
+      {
+        "store": "shoprite",
+        "price": 15.99,
+        "until": "2027-01-03",
+        "label": "Koo baked beans 400g"
+      },
+      {
+        "store": "spar",
+        "price": 14.99,
+        "until": "2027-01-03",
+        "label": "Koo baked beans 400g"
+      }
+    ],
+    "chakalaka": [
+      {
+        "store": "shoprite",
+        "price": 18.99,
+        "until": "2027-01-03",
+        "label": "Koo chakalaka mild & spicy 410g"
+      }
+    ],
+    "rolls": [
+      {
+        "store": "shoprite",
+        "price": 19.99,
+        "until": "2027-01-03",
+        "label": "Sunbake hotdog rolls 6"
+      },
+      {
+        "store": "pnp",
+        "price": 17.99,
+        "until": "2027-01-03",
+        "label": "PnP hotdog rolls 6"
+      }
+    ],
+    "bread": [
+      {
+        "store": "checkers",
+        "price": 17.49,
+        "until": "2027-01-03",
+        "label": "Sasko Low GI wholewheat brown 800g (scaled)"
+      }
+    ],
+    "frozen_veg": [
+      {
+        "store": "checkers",
+        "price": 38.88,
+        "until": "2027-01-03",
+        "label": "Checkers mixed frozen veg 900g (scaled)"
+      },
+      {
+        "store": "spar",
+        "price": 23.99,
+        "until": "2027-01-03",
+        "label": "SaveMor mixed vegetables 1kg"
+      }
+    ],
+    "frozen_peas": [
+      {
+        "store": "checkers",
+        "price": 49.99,
+        "until": "2027-01-03",
+        "label": "Pot O' Gold garden peas 900g (scaled)"
+      }
+    ],
+    "chicken_pieces": [
+      {
+        "store": "spar",
+        "price": 79.99,
+        "until": "2027-01-03",
+        "label": "SPAR frozen chicken mixed portions 2kg"
+      }
+    ],
+    "mayo": [
+      {
+        "store": "spar",
+        "price": 39.99,
+        "until": "2027-01-03",
+        "label": "Crosse & Blackwell tangy mayo 750g"
+      }
+    ],
+    "peanut_butter": [
+      {
+        "store": "spar",
+        "price": 36.99,
+        "until": "2027-01-03",
+        "label": "Yum Yum peanut butter 400g"
       }
     ]
   },
   "specialsChecked": {
-    "checkers": false,
-    "pnp": false,
-    "shoprite": false,
-    "woolworths": false,
+    "checkers": true,
+    "pnp": true,
+    "shoprite": true,
+    "woolworths": true,
     "spar": true
   }
 }
