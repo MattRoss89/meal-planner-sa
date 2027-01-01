@@ -1,11 +1,11 @@
 {
-  "updatedAt": "2026-12-04T08:58:18.515Z",
-  "source": "Checkers online prices, December 2026",
+  "updatedAt": "2027-01-01T03:26:07.000Z",
+  "source": "Checkers online prices, January 2027",
   "storeIndex": {
-    "shoprite": 1.0,
+    "shoprite": 0.98,
     "checkers": 1.0,
-    "pnp": 0.98,
-    "spar": 0.98,
+    "pnp": 0.95,
+    "spar": 1.0,
     "woolworths": 1.12
   },
   "items": {
@@ -49,6 +49,10 @@
       "price": 34.99,
       "pack": 250
     },
+    "chicken_pieces": {
+      "price": 93.99,
+      "pack": 2000
+    },
     "chicken_breast": {
       "price": 89.99,
       "pack": 1000
@@ -69,16 +73,20 @@
       "price": 179.9,
       "pack": 1000
     },
+    "lamb": {
+      "price": 139.99,
+      "pack": 1000
+    },
     "hake": {
       "price": 199.98,
       "pack": 1000
     },
     "tuna": {
-      "price": 26.99,
+      "price": 25.99,
       "pack": 1
     },
     "pilchards": {
-      "price": 25.99,
+      "price": 26.99,
       "pack": 1
     },
     "milk": {
@@ -106,7 +114,7 @@
       "pack": 6
     },
     "rice": {
-      "price": 46.99,
+      "price": 47.99,
       "pack": 2000
     },
     "maize_meal": {
@@ -121,28 +129,24 @@
       "price": 34.99,
       "pack": 1000
     },
-    "samp": {
-      "price": 31.98,
-      "pack": 1000
-    },
     "lentils": {
       "price": 31.99,
       "pack": 500
-    },
-    "soya": {
-      "price": 39.98,
-      "pack": 400
     },
     "baked_beans": {
       "price": 15.99,
       "pack": 1
     },
     "chakalaka": {
-      "price": 23.99,
+      "price": 21.99,
       "pack": 1
     },
     "chickpeas": {
       "price": 21.99,
+      "pack": 1
+    },
+    "sugar_beans": {
+      "price": 26.99,
       "pack": 1
     },
     "tomato_can": {
@@ -154,7 +158,7 @@
       "pack": 1
     },
     "peanut_butter": {
-      "price": 39.99,
+      "price": 41.99,
       "pack": 400
     },
     "frozen_veg": {
@@ -162,7 +166,7 @@
       "pack": 1000
     },
     "frozen_peas": {
-      "price": 52.99,
+      "price": 59.99,
       "pack": 1000
     },
     "mayo": {
@@ -174,15 +178,15 @@
       "pack": 2000
     },
     "flour": {
-      "price": 42.99,
+      "price": 46.99,
       "pack": 2500
     },
     "stock": {
-      "price": 18.99,
+      "price": 19.99,
       "pack": 12
     },
     "curry": {
-      "price": 26.99,
+      "price": 28.99,
       "pack": 100
     },
     "soy_sauce": {
@@ -190,7 +194,7 @@
       "pack": 250
     },
     "peri": {
-      "price": 41.99,
+      "price": 49.99,
       "pack": 250
     }
   },
